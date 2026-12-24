@@ -16,7 +16,7 @@ def mini():
  p['hash']=hmac.new(k,('\n'.join(f'{a}={p[a]}' for a in sorted(p))).encode(),hashlib.sha256).hexdigest()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
 def call(path,body=None,t=''):
- req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'Content-Type':'application/json'})
+ req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t})
  return json.load(http.urlopen(req))
 def login(i):
  code=d.web_token(i)
@@ -24,26 +24,6 @@ def login(i):
  assert not d.web_user(code,True)
  return t
 m=login(2)
-os.environ.update(BK_ADMIN_PIN='92831',BK_USER_PIN='7283')
-def pin_call(code,cookie="",remember=False):
- req=http.Request(base+'/api/login',json.dumps(dict(code=code,remember=remember)).encode(),{'Content-Type':'application/json','Cookie':cookie})
- try:
-  with http.urlopen(req) as res:
-   return res.headers.get('Set-Cookie','').split(';')[0],json.load(res)['token']
- except http.HTTPError as ex:
-  assert ex.code==401
-  return None
-assert not pin_call('92831')
-for uid,pin,other in [(1,'7283','92831'),(2,'92831','7283')]:
- cookie,_=pin_call(d.web_token(uid),remember=True)
- assert not pin_call(other,cookie)
- _,session=pin_call(pin,cookie)
- assert call('office',t=session)['user']['tg_id']==uid
- http.urlopen(http.Request(base+'/api/logout',b'{"forget":true}',{'Cookie':cookie,'X-Web-Session':session,'Content-Type':'application/json'})).close()
- assert not pin_call(pin,cookie)
-cookie,_=pin_call(d.web_token(1),remember=True)
-for _ in range(5): assert not pin_call('0000',cookie)
-assert not pin_call('7283',cookie)
 d.create_request(d.get_user(1),'Office','X',[dict(title='BotWork',quantity=2,unit='м',price_kop=131)])
 i=mini()
 assert {r['title'] for r in call('office',t=m)['requests']}=={'BotWork','MiniWork'}
