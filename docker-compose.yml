@@ -1,0 +1,16 @@
+services:
+  budkontrol:
+    build: .
+    container_name: budkontrol
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DEV_MODE=0
+      - WEB_HOST=0.0.0.0
+      - DATA_DIR=/app/data
+      - DB_PATH=/app/data/budkontrol.db
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"

@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>БудКонтроль — Таблиця заявок</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #f4f6f8);
+      --card: var(--tg-theme-secondary-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #182026);
+      --muted: var(--tg-theme-hint-color, #667085);
+      --border: rgba(120, 134, 150, 0.22);
+      --accent: var(--tg-theme-button-color, #1d6ef2);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px 12px 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .title { font-size: 17px; font-weight: 700; margin: 0; }
+    .user-chip {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      white-space: nowrap;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (min-width: 720px) { .kpis { grid-template-columns: repeat(4, 1fr); } }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .kpi-label { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 16px; font-weight: 700; margin-top: 2px; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .search {
+      flex: 1 1 200px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .btn {
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+    .chip {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+    }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 70vh;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1020px;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .03em;
+      color: var(--muted);
+      z-index: 2;
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(29, 110, 242, 0.06); cursor: pointer; }
+    .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .st-new { background: #e6f0ff; color: #175cd3; }
+    .st-returned { background: #fee4e2; color: #b42318; }
+    .st-approved { background: #e0f2fe; color: #026aa2; }
+    .st-partial { background: #fef0c7; color: #b54708; }
+    .st-paid, .st-balance { background: #dcfce7; color: #166534; }
+    .st-closed { background: #e5e7eb; color: #374151; }
+    .st-report { background: rgba(168, 85, 247, 0.16); color: #7e22ce; }
+    .cards { display: none; gap: 8px; flex-direction: column; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .card-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; margin-top: 6px; font-size: 12px; }
+    .muted { color: var(--muted); }
+    .empty { padding: 24px; text-align: center; color: var(--muted); }
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--card);
+      border-radius: 16px 16px 0 0;
+      padding: 16px;
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    .row-kv { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+    .error-box {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: #fee4e2;
+      color: #b42318;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1 class="title">БудКонтроль</h1>
+    <div class="user-chip" id="userChip">Завантаження...</div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-label">Заявок у списку</div><div class="kpi-val" id="kpiCount">0</div></div>
+    <div class="kpi"><div class="kpi-label">Погоджено, грн</div><div class="kpi-val" id="kpiApproved">0</div></div>
+    <div class="kpi"><div class="kpi-label">Видано, грн</div><div class="kpi-val" id="kpiPaid">0</div></div>
+    <div class="kpi"><div class="kpi-label">Залишок, грн</div><div class="kpi-val" id="kpiRemaining">0</div></div>
+  </div>
+
+  <div class="controls">
+    <input class="search" id="searchInput" type="search" placeholder="Пошук: №, об'єкт, виконавець, роботи..." />
+    <button class="btn" id="viewToggle" type="button">Картки</button>
+    <button class="btn btn-primary" id="newBtn" type="button">+ Заявка</button>
+  </div>
+
+  <div class="chips" id="statusChips"></div>
+
+  <div class="table-wrap" id="tableWrap">
+    <table>
+      <thead>
+        <tr>
+          <th>№</th>
+          <th>Дата</th>
+          <th>Об'єкт</th>
+          <th>Виконавець</th>
+          <th>Позиції робіт</th>
+          <th class="num">Сума</th>
+          <th class="num">Погоджено</th>
+          <th class="num">Видано</th>
+          <th class="num">Залишок</th>
+          <th class="num">Відзвітовано</th>
+          <th class="num">Повернення</th>
+          <th>Статус</th>
+          <th>Коментар ПТО</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <div class="empty" id="tableEmpty" style="display:none">Немає заявок за цим фільтром</div>
+  </div>
+
+  <div class="cards" id="cardsWrap"></div>
+
+  <div class="modal-bg" id="detailModal">
+    <div class="modal" id="detailContent"></div>
+  </div>
+
+  <div class="modal-bg" id="createModal">
+    <div class="modal">
+      <div class="topbar">
+        <strong style="font-size:16px">Нова заявка</strong>
+        <button class="btn" type="button" onclick="closeModal('createModal')">Закрити</button>
+      </div>
+      <form id="createForm">
+        <div class="field"><label>Об'єкт</label><input name="object_name" required placeholder="Наприклад, ЖК Сонячний, с.2" /></div>
+        <div class="field"><label>Виконавець</label><input name="executor" placeholder="Бригада №1 / ФОП / ТОВ" /></div>
+        <div class="field"><label>Позиції робіт / матеріалів</label><textarea name="items" rows="3" required placeholder="Опиши позиції та обсяги"></textarea></div>
+        <div class="field"><label>Сума, грн</label><input name="amount" type="number" step="0.01" min="0" required placeholder="0" /></div>
+        <button class="btn btn-primary" style="width:100%" type="submit">Створити заявку</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const STATUS_LABELS = {
+      all: "Всі",
+      new: "Нова",
+      returned: "Повернено",
+      approved: "Погоджено",
+      partial: "Частково",
+      paid: "Оплачено",
+      report: "Звіт на перевірці",
+      balance: "Баланс",
+      closed: "Закрито"
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const devUserId = params.get("dev_user") || "";
+    let activeStatus = "all";
+    let cardMode = window.innerWidth < 680;
+    let rows = [];
+
+    function authHeaders() {
+      const h = { "Content-Type": "application/json" };
+      if (tg && tg.initData) h["X-Telegram-Init-Data"] = tg.initData;
+      else if (devUserId) h["X-Dev-User-Id"] = devUserId;
+      return h;
+    }
+
+    function fmtMoney(v) {
+      const n = Number(v || 0);
+      return n.toLocaleString("uk-UA", { maximumFractionDigits: 2 });
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function badge(st) {
+      const key = (st || "new").toLowerCase();
+      return `<span class="badge st-${esc(key)}">${esc(STATUS_LABELS[key] || st)}</span>`;
+    }
+
+    function renderChips() {
+      const el = document.getElementById("statusChips");
+      el.innerHTML = Object.entries(STATUS_LABELS).map(([k, label]) =>
+        `<button class="chip ${k === activeStatus ? "active" : ""}" data-status="${k}" type="button">${esc(label)}</button>`
+      ).join("");
+      el.querySelectorAll(".chip").forEach(btn => {
+        btn.onclick = () => { activeStatus = btn.dataset.status; renderChips(); loadData(); };
+      });
+    }
+
+    function applyViewMode() {
+      document.getElementById("tableWrap").style.display = cardMode ? "none" : "block";
+      document.getElementById("cardsWrap").style.display = cardMode ? "flex" : "none";
+      document.getElementById("viewToggle").textContent = cardMode ? "Таблиця" : "Картки";
+    }
+
+    function showError(msg) {
+      const box = document.getElementById("errorBox");
+      box.textContent = msg;
+      box.style.display = msg ? "block" : "none";
+    }
+
+    function renderRows() {
+      document.getElementById("kpiCount").textContent = rows.length;
+      document.getElementById("kpiApproved").textContent = fmtMoney(rows.reduce((a, r) => a + Number(r.approved_amount || 0), 0));
+      document.getElementById("kpiPaid").textContent = fmtMoney(rows.reduce((a, r) => a + Number(r.paid_amount || 0), 0));
+      document.getElementById("kpiRemaining").textContent = fmtMoney(rows.reduce((a, r) => a + Number(r.remaining_amount || 0), 0));
+
+      const body = document.getElementById("tableBody");
+      const empty = document.getElementById("tableEmpty");
+      const cards = document.getElementById("cardsWrap");
+
+      if (!rows.length) {
+        body.innerHTML = "";
+        empty.style.display = "block";
+        cards.innerHTML = `<div class="empty">Немає заявок за цим фільтром</div>`;
+        return;
+      }
+      empty.style.display = "none";
+
+      body.innerHTML = rows.map((r, i) => `
+        <tr data-idx="${i}">
+          <td><strong>${esc(r.number)}</strong></td>
+          <td style="white-space:nowrap">${esc(r.req_date)}</td>
+          <td>${esc(r.object_name)}</td>
+          <td>${esc(r.executor)}</td>
+          <td style="min-width:190px">${esc(r.items)}</td>
+          <td class="num">${fmtMoney(r.amount)}</td>
+          <td class="num">${fmtMoney(r.approved_amount)}</td>
+          <td class="num">${fmtMoney(r.paid_amount)}</td>
+          <td class="num"><strong>${fmtMoney(r.remaining_amount)}</strong></td>
+          <td class="num">${fmtMoney(r.reported_amount)}</td>
+          <td class="num">${fmtMoney(r.return_amount)}</td>
+          <td>${badge(r.status)}</td>
+          <td>${esc(r.pto_comment)}</td>
+        </tr>
+      `).join("");
+
+      cards.innerHTML = rows.map((r, i) => `
+        <div class="card" data-idx="${i}">
+          <div class="card-head">
+            <strong>${esc(r.number)} · ${esc(r.object_name)}</strong>
+            ${badge(r.status)}
+          </div>
+          <div class="muted">${esc(r.req_date)} · ${esc(r.executor)}</div>
+          <div style="margin-top:6px">${esc(r.items)}</div>
+          <div class="card-grid">
+            <div><span class="muted">Сума:</span> ${fmtMoney(r.amount)}</div>
+            <div><span class="muted">Погодж.:</span> ${fmtMoney(r.approved_amount)}</div>
+            <div><span class="muted">Видано:</span> ${fmtMoney(r.paid_amount)}</div>
+            <div><span class="muted">Залишок:</span> <strong>${fmtMoney(r.remaining_amount)}</strong></div>
+          </div>
+          ${r.pto_comment ? `<div class="muted" style="margin-top:6px">ПТО: ${esc(r.pto_comment)}</div>` : ""}
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-idx]").forEach(el => {
+        el.onclick = () => openDetail(rows[Number(el.dataset.idx)]);
+      });
+    }
+
+    function openDetail(r) {
+      const html = `
+        <div class="topbar">
+          <strong style="font-size:16px">${esc(r.number)} — ${esc(r.object_name)}</strong>
+          <button class="btn" type="button" onclick="closeModal('detailModal')">Закрити</button>
+        </div>
+        <div style="margin-bottom:10px">${badge(r.status)}</div>
+        <div class="row-kv"><span class="muted">Дата</span><span>${esc(r.req_date)}</span></div>
+        <div class="row-kv"><span class="muted">Прораб</span><span>${esc(r.foreman)}</span></div>
+        <div class="row-kv"><span class="muted">Інженер</span><span>${esc(r.engineer)}</span></div>
+        <div class="row-kv"><span class="muted">Виконавець</span><span>${esc(r.executor)}</span></div>
+        <div class="row-kv"><span class="muted">Позиції</span><span style="text-align:right">${esc(r.items)}</span></div>
+        <div class="row-kv"><span class="muted">Сума</span><strong>${fmtMoney(r.amount)} грн</strong></div>
+        <div class="row-kv"><span class="muted">Погоджено</span><span>${fmtMoney(r.approved_amount)} грн</span></div>
+        <div class="row-kv"><span class="muted">Видано</span><span>${fmtMoney(r.paid_amount)} грн</span></div>
+        <div class="row-kv"><span class="muted">До видачі</span><strong>${fmtMoney(r.remaining_amount)} грн</strong></div>
+        <div class="row-kv"><span class="muted">Під звітом</span><span>${fmtMoney(r.outstanding_amount ?? 0)} грн</span></div>
+        <div class="row-kv"><span class="muted">Відзвітовано</span><span>${fmtMoney(r.reported_amount)} грн</span></div>
+        <div class="row-kv"><span class="muted">Повернення</span><span>${fmtMoney(r.return_amount)} грн</span></div>
+        <div class="row-kv"><span class="muted">Коментар ПТО</span><span style="text-align:right">${esc(r.pto_comment || "—")}</span></div>
+      `;
+      document.getElementById("detailContent").innerHTML = html;
+      document.getElementById("detailModal").classList.add("open");
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    async function loadData() {
+      const q = document.getElementById("searchInput").value.trim();
+      const qs = new URLSearchParams();
+      if (activeStatus !== "all") qs.set("status", activeStatus);
+      if (q) qs.set("q", q);
+      try {
+        const res = await fetch(`/api/requests?${qs.toString()}`, { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(res.status === 401
+            ? "Немає доступу. Відкрий через кнопку в Telegram-боті (або локально додай ?dev_user=1001 (прораб), 1002 (ПТО) або 1003 (керівник) при DEV_MODE=1)."
+            : (data.error || `Помилка ${res.status}`));
+          return;
+        }
+        showError("");
+        document.getElementById("userChip").textContent = `${data.user.name} (${data.user.role})`;
+        rows = data.items || [];
+        renderRows();
+      } catch (err) {
+        showError("Не вдалося підключитися до API сервера.");
+      }
+    }
+
+    document.getElementById("viewToggle").onclick = () => { cardMode = !cardMode; applyViewMode(); };
+    document.getElementById("newBtn").onclick = () => document.getElementById("createModal").classList.add("open");
+    let searchTimer;
+    document.getElementById("searchInput").oninput = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadData, 200);
+    };
+    document.getElementById("createForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = Object.fromEntries(fd.entries());
+      const res = await fetch("/api/requests", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showError(err.error || "Не вдалося створити заявку");
+        return;
+      }
+      e.target.reset();
+      closeModal("createModal");
+      loadData();
+    };
+
+    renderChips();
+    applyViewMode();
+    loadData();
+  </script>
+</body>
+</html>
