@@ -12,6 +12,8 @@
   GET  /                      — статичний вебсайт BudKontrol_Source_v9 (папка site/)
 """
 
+import secrets
+from http.cookies import SimpleCookie
 import hashlib
 import hmac
 import json
@@ -200,15 +202,57 @@ def safe_static_path(root: Path, rel_path: str) -> Path | None:
     return candidate if candidate.is_file() else None
 
 
+DEVICE_COOKIE = "__Host-bk-device"
+
+def pin_deadline(db):
+    if not all(os.getenv(k, "").isdigit() for k in ("BK_ADMIN_PIN","BK_USER_PIN")):
+        return 0
+    with db.lock:
+        db.conn.execute("INSERT OR IGNORE INTO meta(key,value) VALUES ('temporary_pin_until',?)",
+                        (str(int(time.time())+7*86400),))
+        return int(db.conn.execute("SELECT value FROM meta WHERE key='temporary_pin_until'").fetchone()[0])
+
+def device_login(db, digest, code):
+    with db.lock:
+        if time.time() >= pin_deadline(db):
+            return None
+        row=db.conn.execute("SELECT uid,kind FROM web_access WHERE digest=? AND expires>? AND kind LIKE 'device:%'",
+                            (digest,time.time())).fetchone()
+        if not row:
+            return None
+        user=db.get_user(row['uid'])
+        _,role,tries=row['kind'].split(':')
+        if not user or not user['active'] or user['role']!=role or role in BLOCKED_ROLES:
+            db.conn.execute("DELETE FROM web_access WHERE digest=?",(digest,))
+            return None
+        var="BK_ADMIN_PIN" if role=="manager" else "BK_USER_PIN"
+        ok=hmac.compare_digest(code.encode(),os.environ[var].encode())
+        failures=0 if ok else int(tries)+1
+        if failures>=5:
+            db.conn.execute("DELETE FROM web_access WHERE digest=?",(digest,))
+        else:
+            db.conn.execute("UPDATE web_access SET kind=? WHERE digest=?",(f"device:{role}:{failures}",digest))
+        return user if ok else None
+
+
 class BudKontrolHandler(BaseHTTPRequestHandler):
     server_version = "BudKontrolAPI/2.0"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         print(f"[WEB] {self.address_string()} - {fmt % args}", flush=True)
 
-    def send_json(self, code: int, payload: dict[str, Any]) -> None:
+    def device_digest(self):
+        cookies=SimpleCookie()
+        cookies.load(self.headers.get("Cookie",""))
+        item=cookies.get(DEVICE_COOKIE)
+        return bk_bot.web_digest(item.value if item else "")
+
+    def send_json(self, code: int, payload: dict[str, Any], cookie=None) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
+        if cookie is not None:
+            value,age=cookie
+            self.send_header("Set-Cookie",f"{DEVICE_COOKIE}={value}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Strict")
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
@@ -389,13 +433,34 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                 if not isinstance(b,dict): raise ValueError("Невірні дані")
                 db=get_database()
                 if parsed.path=="/api/login":
-                    u=db.web_user(str(b.get("code","")),True)
-                    if not u: return self.send_json(401,{"error":"Код недійсний або вже використаний."})
-                    return self.send_json(200,{"token":db.web_token(u["tg_id"],"session")})
+                    code=str(b.get("code","")).strip()
+                    if not self.headers.get("Content-Type","").startswith("application/json"):
+                        return self.send_json(400,{"error":"JSON required"})
+                    pin=code.isdigit() and len(code) in (4,5)
+                    digest=self.device_digest()
+                    u=device_login(db,digest,code) if pin else db.web_user(code,True)
+                    if not u:
+                        return self.send_json(401,{"error":"Невірний PIN або пристрій не підтверджено. Скористайтеся /site."})
+                    cookie=None
+                    if not pin:
+                        cookie=("",0)
+                        with db.lock:
+                            db.conn.execute("DELETE FROM web_access WHERE digest=? AND kind LIKE 'device:%'",(digest,))
+                            until=pin_deadline(db)
+                            if b.get("remember") is True and until>time.time():
+                                device=secrets.token_urlsafe(32)
+                                db.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)",
+                                                (bk_bot.web_digest(device),u['tg_id'],f"device:{u['role']}:0",until))
+                                cookie=(device,int(until-time.time()))
+                    return self.send_json(200,{"token":db.web_token(u["tg_id"],"session")},cookie)
                 u,_=self.authenticate()
                 if not u or u["source"]!="browser": return self.send_json(401,{"error":"Потрібно увійти."})
                 if parsed.path=="/api/logout":
                     with db.lock: db.conn.execute("DELETE FROM web_access WHERE digest=?",(bk_bot.web_digest(self.headers["X-Web-Session"]),))
+                    if b.get("forget"):
+                        with db.lock:
+                            db.conn.execute("DELETE FROM web_access WHERE digest=? AND kind LIKE 'device:%'",(self.device_digest(),))
+                        return self.send_json(200,{"ok":True},("",0))
                 else:
                     a=b["action"]
                     role=u["role"]
@@ -506,7 +571,7 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    get_database()
+    pin_deadline(get_database())
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
     print(f"[WEB] Site (v9): /  |  Mini App: /webapp  |  API: /api/requests  |  Snapshot: /api/backup/snapshot", flush=True)

@@ -220,9 +220,10 @@ async function send(body,url='/api/action'){
 }
 $('#login').onsubmit=async e=>{
  e.preventDefault();
- try{token=(await api('/api/login',{code:$('#code').value.trim()})).token;sessionStorage.setItem('bkSession',token);$('#code').value='';await refresh(true)}
+ try{token=(await api('/api/login',{code:$('#code').value.trim(),remember:$('#remember').checked})).token;sessionStorage.setItem('bkSession',token);$('#code').value='';await refresh(true)}
  catch(e){$('#error').textContent=e.message}
 };
+$('#forget').onclick=async()=>{try{await api('/api/logout',{forget:true});clearSession()}catch(e){notify(e.message)}};
 $('#logout').onclick=async()=>{try{await api('/api/logout',{})}finally{clearSession()}};
 function poll(){if(token&&!busy&&!document.hidden)refresh().catch(()=>{$('#sync').textContent='Зв’язок втрачено';$('#error').textContent='Сервер недоступний'})}
 poll();setInterval(poll,10000);document.addEventListener('visibilitychange',poll);
