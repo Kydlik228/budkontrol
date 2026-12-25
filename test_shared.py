@@ -99,6 +99,31 @@ with tempfile.TemporaryDirectory() as old:
     assert len(rr)==2 and all(r["paid_kop"]==100 and r["pending_kop"]==100 for r in rr)
     assert len(set(r["id"] for r in rr))==2
 
+# ADMIN_TESTS
+def denied(fn):
+    try: fn()
+    except http.HTTPError as ex: assert ex.code==403
+    else: raise AssertionError("access not denied")
+denied(lambda: call("office",t=guest,role="administrator"))
+bot.OFFICE_ADMINS={"primary":"Primary","6":"Tester","7":"Extra"}
+extra=login(7)
+for session in (tester,guest,extra):
+    live=call("office",t=session,role="administrator")
+    assert live["user"]["office_admin"] and live["user"]["role"]=="administrator"
+    assert {r["title"] for r in live["requests"]}=={"BotWork","MiniWork","SiteWork"}
+    denied(lambda:call("action",dict(action="pay",id=i,amount=1),session,"administrator"))
+    denied(lambda:call("requests",dict(object_name="A",items="B",amount=1),session,"administrator"))
+    assert {r["title"] for r in call("office",t=session,role="pto")["requests"]}=={"Paint","Sandbox"}
+denied(lambda:call("office",t=f,role="administrator"))
+def live_cb(uid):
+    b.handle_callback({"id":"cb","from":{"id":uid},"message":{"chat":{"type":"private","id":uid}},"data":"office:list:0"})
+live_cb(7)
+assert "BotWork" in str(messages[-1]) and "Paint" not in str(messages[-1])
+before=len(messages)
+live_cb(1)
+assert len(messages)==before
+bot.OFFICE_ADMINS={}
+denied(lambda:call("office",t=guest,role="administrator"))
 d.upsert_user(6,"","Tester","pending")
 assert call("office",t=guest)["user"]["tester"]
 d.upsert_user(6,"","Tester","blocked",active=0)

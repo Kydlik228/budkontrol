@@ -257,12 +257,15 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         token=self.headers.get("X-Web-Session")
         if token:
             u=database.web_user(token)
-            if u and (str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
+            admin = bool(u and bk_bot.is_office_admin(u["tg_id"], TEST_ID))
+            if u and (admin or str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
                 requested = self.headers.get("X-Test-Role")
-                u = dict(u, can_test=True)
+                u = dict(u, can_test=True, office_admin=admin)
                 if not requested and u.get("training_only"):
                     requested = "foreman"
-                if requested in TEST_ROLES:
+                if requested == "administrator" and admin:
+                    u = dict(u,role="administrator",role_label="Адміністратор",engineer="")
+                elif requested in TEST_ROLES:
                     u = test_identity(u, requested)
                 elif requested:
                     return None, 403
@@ -527,6 +530,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
 def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "training_only": bool(user.get("training_only")),
+        "office_admin": bool(user.get("office_admin")),
         "can_test": bool(user.get("can_test")),
         "tester": bool(user.get("tester")),
         "tg_id": user.get("tg_id"),
@@ -542,6 +546,7 @@ def main() -> None:
     TEST_ID = bk_bot.resolve_tester(get_database())
     if TEST_ID or bk_bot.TRAINING_ACCOUNTS:
         get_database().training_db()
+    print("Office admin profiles:", len(bk_bot.OFFICE_ADMINS),flush=True)
     print("Additional training profiles:", len(bk_bot.TRAINING_ACCOUNTS), flush=True)
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)

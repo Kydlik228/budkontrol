@@ -1,7 +1,7 @@
 
 'use strict';
 const $=s=>document.querySelector(s), money=n=>new Intl.NumberFormat('uk-UA',{maximumFractionDigits:2}).format(n)+' ₴', esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), round=n=>Math.round(n*100)/100;
-const roles={foreman:'Прораб',pto:'ПТО',accountant:'Бухгалтерія',manager:'Керівник',engineerS:'Гол. інженер · Саша',engineerO:'Гол. інженер · Олег'}, people={};
+const roles={administrator:'Адміністратор',foreman:'Прораб',pto:'ПТО',accountant:'Бухгалтерія',manager:'Керівник',engineerS:'Гол. інженер · Саша',engineerO:'Гол. інженер · Олег'}, people={};
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'}), now=()=>new Date().toISOString(), dateFmt=s=>s?new Intl.DateTimeFormat('uk-UA',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Europe/Kyiv'}).format(new Date(s.length===10?s+'T12:00:00Z':s)):'—', timeFmt=s=>new Intl.DateTimeFormat('uk-UA',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Kyiv'}).format(new Date(s)), day=(d)=>'2026-12-'+String(d).padStart(2,'0')+'T09:00:00Z';
 const storeKey='budkontrol-demo-v1',projectKey='budkontrol-projects-v1';
 let projectCatalog=[], requests=[], directory=[];
@@ -125,7 +125,7 @@ function ledgerBody(type,rows){
 }
 function history(arr){const entries=arr.flatMap(r=>r.history.map(h=>({...h,id:r.id,title:r.title,project:r.project}))).sort((a,b)=>b.date.localeCompare(a.date));return '<section class="panel table-panel"><div class="table-top"><div><h2>Журнал дій</h2><p class="sub">Хто, коли і яку операцію виконав</p></div></div><div class="history-list">'+entries.map(h=>'<div class="history-item"><span class="progress-icon">◷</span><div><b>'+esc(h.action)+'</b><p>№'+h.id+' · '+esc(h.title)+' · '+esc(h.actor)+' ('+esc(h.role)+')</p></div><time>'+timeFmt(h.date)+'</time></div>').join('')+'</div></section>'}
 
-function render(){document.body.classList.toggle('foreman-mode',role==='foreman');renderNav();const a=scoped(), titles={manager:'Фінансовий контроль',foreman:'Мій робочий кабінет',pto:'Кабінет ПТО',accountant:'Кабінет бухгалтерії',engineerS:'Головний інженер · Саша',engineerO:'Головний інженер · Олег'}, desc={manager:'Загальний стан фінансів та заявок по об’єктах',foreman:'Заявки, оплати та звітування за отримані кошти',pto:'Перевірка заявок і звітів прорабів',accountant:'Контроль фактичних видач і залишків до оплати',engineerS:'Заявки вашої команди та об’єкти',engineerO:'Заявки вашої команди та об’єкти'};$('#content').innerHTML=(view==='projects'&&canManageProjects()?projectsPage():view==='payments'&&role==='accountant'?paymentPage():view==='teams'&&role==='manager'?teamPage():view==='backup'&&role==='manager'?backupPage():role==='foreman'&&view==='dashboard'?foremanHome(a):role==='foreman'&&view==='reports'?foremanReports(a):view==='issued'||view==='reported'?ledger(view,filtered(a)):view==='dashboard'?heading(titles[role],desc[role],newBtn())+metrics(a)+registry(role==='foreman'?''+(training?'Спільні тестові заявки':'Мої заявки')+'':'Загальний реєстр заявок'):view==='history'?heading(headings[view],'Повна історія доступних операцій')+history(a):view==='help'?heading(headings[view],'Перевірте весь процес на тестових даних')+help():heading(view==='registry'&&role==='foreman'?''+(training?'Спільні тестові заявки':'Мої заявки')+'':headings[view],view==='queue'?'Нові заявки, що потребують рішення ПТО':view==='payments'?'Погоджені заявки та фактичні платежі':view==='reports'?'Звіти та залишки до звітування':'Фінансові операції за об’єктами',newBtn())+registry('Заявки'));
+function render(){document.body.classList.toggle('foreman-mode',role==='foreman');renderNav();const a=scoped(), titles={administrator:'Робочі заявки',manager:'Фінансовий контроль',foreman:'Мій робочий кабінет',pto:'Кабінет ПТО',accountant:'Кабінет бухгалтерії',engineerS:'Головний інженер · Саша',engineerO:'Головний інженер · Олег'}, desc={administrator:'Реєстр усіх об’єктів · Лише перегляд',manager:'Загальний стан фінансів та заявок по об’єктах',foreman:'Заявки, оплати та звітування за отримані кошти',pto:'Перевірка заявок і звітів прорабів',accountant:'Контроль фактичних видач і залишків до оплати',engineerS:'Заявки вашої команди та об’єкти',engineerO:'Заявки вашої команди та об’єкти'};$('#content').innerHTML=(view==='projects'&&canManageProjects()?projectsPage():view==='payments'&&role==='accountant'?paymentPage():view==='teams'&&role==='manager'?teamPage():view==='backup'&&role==='manager'?backupPage():role==='foreman'&&view==='dashboard'?foremanHome(a):role==='foreman'&&view==='reports'?foremanReports(a):view==='issued'||view==='reported'?ledger(view,filtered(a)):view==='dashboard'?heading(titles[role],desc[role],newBtn())+metrics(a)+registry(role==='foreman'?''+(training?'Спільні тестові заявки':'Мої заявки')+'':'Загальний реєстр заявок'):view==='history'?heading(headings[view],'Повна історія доступних операцій')+history(a):view==='help'?heading(headings[view],'Перевірте весь процес на тестових даних')+help():heading(view==='registry'&&role==='foreman'?''+(training?'Спільні тестові заявки':'Мої заявки')+'':headings[view],view==='queue'?'Нові заявки, що потребують рішення ПТО':view==='payments'?'Погоджені заявки та фактичні платежі':view==='reports'?'Звіти та залишки до звітування':'Фінансові операції за об’єктами',newBtn())+registry('Заявки'));
  $('#search')?.addEventListener('input',e=>{query=e.target.value;refreshRows()});$('#objectFilter')?.addEventListener('change',e=>{projectFilter=e.target.value;refreshRows()});$('#statusFilter')?.addEventListener('change',e=>{statusFilter=e.target.value;refreshRows()});$('#personFilter')?.addEventListener('change',e=>{personFilter=e.target.value;refreshRows()});$('#engineerFilter')?.addEventListener('change',e=>{engineerFilter=e.target.value;refreshRows()});$('#paymentDate')?.addEventListener('change',e=>{paymentDate=e.target.value});setupQuickReport();setupProjectForm();
 }
 function refreshRows(){if(view==='issued'||view==='reported'){const rows=ledgerRows(view);$('#rows').innerHTML=ledgerBody(view,rows);$('#rowCount').textContent=rows.length+' операцій';return}let a=filtered(viewRequests());if(view==='payments'&&role==='accountant'){$('#rows').innerHTML=paymentRows(a);$('#rowCount').textContent=a.length+' заявок';$('#paymentTotal').textContent=money(sum(a.map(due)));$('#payOverview').innerHTML=paymentOverview(a);return}if(view==='payments'&&$('.pay-summary-grid')){$('.pay-summary-grid').innerHTML=[...new Set(a.map(r=>r.person))].map(p=>'<div class="pay-sum"><span>'+esc(p)+'</span><b>'+money(sum(a.filter(r=>r.person===p).map(due)))+'</b></div>').join('')+'<div class="pay-sum total"><span>Всього</span><b>'+money(sum(a.map(due)))+'</b></div>';}$('#rows').innerHTML=groupedRows(a);$('#rowCount').textContent=a.length+' заявок'}
@@ -186,7 +186,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-view
 $('#menuToggle').onclick=()=>$('.sidebar').classList.toggle('open');
 
 let token=sessionStorage.getItem('bkSession'),last='',busy=false,seq=0;
-function clearSession(){sessionStorage.removeItem('bkSession');sessionStorage.removeItem('bkRole');location.reload()}
+function clearSession(){sessionStorage.removeItem('bkPreviousTest');sessionStorage.removeItem('bkSession');sessionStorage.removeItem('bkRole');location.reload()}
 async function api(url,data){
  const res=await fetch(url,{method:data?'POST':'GET',cache:'no-store',headers:{'X-Web-Session':token||'','X-Test-Role':sessionStorage.getItem('bkRole')||'','Content-Type':'application/json'},body:JSON.stringify(data)});
  if(res.status===403&&url==='/api/office'&&sessionStorage.getItem('bkRole')){clearSession();throw Error('Тестовий доступ завершено')}
@@ -208,18 +208,29 @@ async function refresh(force=false){
  for(const r of requests)if(!projects.includes(r.project))projects.push(r.project);
  const picker=$('#role');
  picker.hidden=picker.disabled=!x.user.can_test;
- picker.dataset.mode=x.user.tester?'test':'work';
+  const live=role==='administrator';
+ picker.dataset.mode=x.user.tester||live?'selected':'work';
+ const mode=$('#registerMode'),toggle=$('#switchRegister');
+ mode.hidden=!x.user.office_admin;
+ mode.dataset.live=String(live);
+ $('#modeInfo').textContent=live?'Робочі заявки · Лише перегляд':training?'Тестові заявки':'Робочий кабінет';
+ toggle.textContent=live?'До тестових заявок':'Робочі заявки';
+ toggle.onclick=()=>{
+   picker.value=live?(sessionStorage.getItem('bkPreviousTest')||'foreman'):'administrator';
+   picker.onchange();
+ };
  if(x.user.can_test){
-   picker.innerHTML=(x.user.training_only?'':'<option value="">Робочий кабінет</option>')+Object.entries(roles).map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join('');
+   picker.innerHTML=(x.user.training_only?'':'<option value="">Робочий кабінет</option>')+Object.entries(roles).filter(([v])=>v!=='administrator'||x.user.office_admin).map(([v,n])=>'<option value="'+v+'">'+(v==='administrator'?'':'Тест · ')+n+'</option>').join('');
  }
  picker.onchange=()=>{
    if(busy){picker.value=role;return}
    if([...document.querySelectorAll('[data-pay]')].some(el=>el.value)&&!confirm('Незбережені суми буде втрачено. Змінити роль?')){picker.value=role;return}
+   if(training)sessionStorage.setItem('bkPreviousTest',role);
    sessionStorage.setItem('bkRole',picker.value);location.reload();
  };
  $('#who').textContent=(x.user.tester?'🟥 ТЕСТ · ':'')+x.user.name+' · '+roles[role];
  render();last=key;
- if(x.user.can_test&&!x.user.tester)picker.value='';
+ if(x.user.can_test&&!x.user.tester&&!live)picker.value='';
  $('#login').hidden=true;$('.shell').style.display='';
  }
  $('#sync').textContent='Оновлено '+new Date().toLocaleTimeString('uk-UA')

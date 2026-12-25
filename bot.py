@@ -412,6 +412,14 @@ def parse_work_lines(text: str) -> list[dict[str, Any]]:
 # Спільне сховище даних
 # ---------------------------------------------------------------------------
 
+OFFICE_ADMINS = json.loads(os.getenv("BK_OFFICE_ADMINS") or "{}")
+
+
+def is_office_admin(tid, primary):
+    uid = str(tid)
+    return uid in OFFICE_ADMINS or (uid == primary and "primary" in OFFICE_ADMINS)
+
+
 def resolve_tester(db):
     TEST_ID = os.getenv("BK_TEST_TG_ID","").strip()
     name = os.getenv("BK_TEST_NAME", "").strip().casefold()
@@ -516,8 +524,8 @@ class Database:
             if exchange and not self.conn.execute("DELETE FROM web_access WHERE digest=?",(digest,)).rowcount: return None
             user=self.get_user(row[0])
             uid = str(row[0])
-            if uid in TRAINING_ACCOUNTS and (not user or (user["active"] and user["role"]=="pending")):
-                return dict(tg_id=row[0], full_name=TRAINING_ACCOUNTS[uid], training_only=True)
+            if (uid in TRAINING_ACCOUNTS or uid in OFFICE_ADMINS) and (not user or (user["active"] and user["role"]=="pending")):
+                return dict(tg_id=row[0], full_name=OFFICE_ADMINS.get(uid) or TRAINING_ACCOUNTS[uid], training_only=True)
             return user if user and user["active"] and user["role"] in ROLE_LABELS and user["role"] not in ("pending","blocked") else None
 
 
@@ -1799,21 +1807,29 @@ class BudKontrolBot:
 
     def training_user(self, tid):
         uid = str(tid)
-        if uid != self.primary_tester and uid not in TRAINING_ACCOUNTS:
+        names = {**TRAINING_ACCOUNTS, **OFFICE_ADMINS}
+        if uid != self.primary_tester and uid not in names:
             return None
         account = self.db.get_user(tid)
         if account and (not account["active"] or account["role"] == "blocked"):
             return None
-        if uid not in TRAINING_ACCOUNTS and (not account or account["role"] == "pending"):
+        if uid not in names and (not account or account["role"] == "pending"):
             return None
-        return dict(tg_id=tid, full_name=account["full_name"] if account else TRAINING_ACCOUNTS[uid],
+        return dict(tg_id=tid, full_name=account["full_name"] if account else names[uid],
                     role="foreman", engineer="Саша")
 
-    def training_menu(self, user, action="list", number=0, draft=""):
-        db = self.db.training_db()
+    def training_menu(self, user, action="list", number=0, draft="", live=False):
         tid = user["tg_id"]
+        admin = is_office_admin(tid, self.primary_tester)
+        if live and (not admin or draft):
+            return
+        db = self.db if live else self.db.training_db()
+        prefix = "office" if live else "training"
         label = "🟥 <b>ТЕСТ</b> ▧ "
         back = ikb([[("🟥 Усі тестові заявки","training:list:0")]])
+        if live:
+            label = "🔵 <b>РОБОЧА · ЛИШЕ ПЕРЕГЛЯД</b> "
+            back = ikb([[("Робочі заявки","office:list:0")]])
         if draft:
             try:
                 project, title, raw = [v.strip() for v in draft.split("|")]
@@ -1838,12 +1854,16 @@ class BudKontrolBot:
             last = max(0,(count-1)//8)
             page = min(number,last)
             items = db.conn.execute("SELECT id,person,title,amount_kop FROM requests ORDER BY id DESC LIMIT 8 OFFSET ?", (page*8,)).fetchall()
-        rows = [[(f"🟥 №{r['id']} · {r['person'][:16]} · {r['title'][:19]} · {fmt_money(r['amount_kop'])}",f"training:open:{r['id']}")] for r in items]
+        rows = [[(("🔵" if live else "🟥")+f" №{r['id']} · {r['person'][:16]} · {r['title'][:19]} · {fmt_money(r['amount_kop'])}",f"{prefix}:open:{r['id']}")] for r in items]
         nav = []
-        if page: nav.append(("←", f"training:list:{page-1}"))
-        nav.append(("Оновити",f"training:list:{page}"))
-        if page<last: nav.append(("→",f"training:list:{page+1}"))
-        self.send(tid,label+f"Спільні заявки · {count} · {page+1}/{last+1}\nНова тестова заявка: <code>/test Об’єкт | Робота | 1500</code>\nВхід на сайт: /site",reply_markup=ikb(rows+[nav]))
+        if page: nav.append(("←", f"{prefix}:list:{page-1}"))
+        nav.append(("Оновити",f"{prefix}:list:{page}"))
+        if page<last: nav.append(("→",f"{prefix}:list:{page+1}"))
+        rows.append(nav)
+        if admin:
+            rows.append([("🟥 Тестові заявки","training:list:0") if live else ("🔵 Робочі заявки","office:list:0")])
+        hint = "" if live else "\nНова тестова заявка: <code>/test Об’єкт | Робота | 1500</code>"
+        self.send(tid,label+f"Заявки · {count} · {page+1}/{last+1}{hint}\nВхід на сайт: /site",reply_markup=ikb(rows))
 
     def handle_message(self, msg: dict[str, Any]) -> None:
         chat = msg.get("chat") or {}
@@ -1865,7 +1885,7 @@ class BudKontrolBot:
             elif text != "/start":
                 self.send(chat_id,"Тестовий доступ відсутній.")
                 return
-        if text == "/site" and str(tid) in TRAINING_ACCOUNTS:
+        if text == "/site" and (str(tid) in TRAINING_ACCOUNTS or str(tid) in OFFICE_ADMINS):
             account = self.db.get_user(tid)
             if not account or (account["active"] and account["role"] != "blocked"):
                 self.send(chat_id, "Вхід на сайт · код на 5 хвилин. Нікому не передавайте його.\n<code>"+self.db.web_token(tid)+"</code>")
@@ -2993,14 +3013,15 @@ class BudKontrolBot:
         msg = cb.get("message") or {}
         chat_id = int((msg.get("chat") or {}).get("id") or tid)
 
-        if data.startswith("training:"):
-            match = re.fullmatch(r"training:(list|open):([0-9]{1,15})", data)
+        if data.startswith(("training:", "office:")):
+            live = data.startswith("office:")
+            match = re.fullmatch(r"(?:training|office):(list|open):([0-9]{1,15})", data)
             tester = self.training_user(tid)
-            if not match or not tester or chat_id != tid or msg.get("chat",{}).get("type")!="private":
+            if not match or not tester or (live and not is_office_admin(tid, self.primary_tester)) or chat_id != tid or msg.get("chat",{}).get("type")!="private":
                 self.answer_cb(cb_id,"Немає доступу",True)
                 return
             self.answer_cb(cb_id)
-            self.training_menu(tester,match[1],int(match[2]))
+            self.training_menu(tester,match[1],int(match[2]),live=live)
             return
 
         # Запит доступу ще не авторизованим користувачем
