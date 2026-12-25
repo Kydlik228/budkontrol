@@ -5,4 +5,4 @@
 **/*.db*
 data
 .git
-backend/app/scripts/dev_*.py
+backend/app/scripts/dev_login.py

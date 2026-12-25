@@ -1,22 +1,21 @@
-from app.core.deps import get_browser_user, get_office_services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
+from fastapi import APIRouter, Response
 
-router = Router()
+from app.common.errors import NotFoundError
+from app.core.deps import BrowserUser, get_office_services
+
+router = APIRouter(prefix="/api", tags=["attachments"])
 
 
-@router.get("/api/file")
-def get_file(request: HTTPRequest) -> Response:
-    user = get_browser_user(request)
+@router.get("/file")
+def get_file(user: BrowserUser, id: int, key: str) -> Response:
     try:
-        found = get_office_services(user).attachments.read(
-            user, int(request.query["id"][0]), request.query["key"][0]
-        )
+        found = get_office_services(user).attachments.read(user, id, key)
     except (OSError, ValueError, KeyError, OverflowError):
         found = None
     if not found:
-        return JSONResponse({"error": "Файл недоступний"}, 404)
+        raise NotFoundError("Файл недоступний")
     data, mime = found
-    return Response(data, content_type=mime or "application/octet-stream", headers={
+    return Response(data, media_type=mime or "application/octet-stream", headers={
         "Content-Disposition": "inline" if mime else "attachment",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",

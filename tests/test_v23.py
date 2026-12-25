@@ -1,22 +1,20 @@
 import os, tempfile, base64, json, uuid, datetime
 from pathlib import Path
-from http.server import ThreadingHTTPServer
-import urllib.request as http, urllib.error,threading
+import urllib.request as http, urllib.error
 tmp=tempfile.TemporaryDirectory()
 os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,BK_STORAGE='sqlite')
 os.environ.pop('DATABASE_URL',None)
 from app.common.dates import today_kyiv
 from app.core.config import settings
 from app.core.deps import get_live_services, get_training_services
-from app.main import RequestHandler
+from tests.live_server import LiveServer
 db=get_live_services()
 tokens={}
 for i,r in enumerate(['foreman','pto','accountant','manager','foreman'],1):
  db.user_repo.upsert(i,'','Tester'+str(i),r,'Саша' if i==1 else 'Олег')
  tokens[i]=db.auth.create_token(i,'session')
-srv=ThreadingHTTPServer(('127.0.0.1',0),RequestHandler)
-threading.Thread(target=srv.serve_forever,daemon=True).start()
-base='http://127.0.0.1:'+str(srv.server_port)
+srv=LiveServer()
+base=srv.url
 def call(uid,body=None,path='operation',expect=200):
  try:
   res=http.urlopen(http.Request(base+'/api/'+path,json.dumps(body).encode() if body else None,{'X-Web-Session':tokens[uid],'X-Test-Role':'administrator' if uid==7 else ''}))

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.common.constants import STATUS_LABELS
 from app.common.money import kop_to_float, to_kop
 from app.requests.requests.utils import format_work_items
+from app.users.users.schemas import UserOut
 
 
 class WorkItemIn(BaseModel):
@@ -133,3 +134,19 @@ class RequestOut(BaseModel):
                 for item in r["work_items"]
             ],
         )
+
+
+class RequestListOut(BaseModel):
+    user: UserOut
+    items: list[RequestOut]
+
+
+class RequestCreatedOut(BaseModel):
+    ok: bool = True
+    id: int
+    number: str
+    item: RequestOut
+
+
+class RequestIdOut(BaseModel):
+    id: int

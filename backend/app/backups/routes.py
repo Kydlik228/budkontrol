@@ -1,18 +1,24 @@
+import json
+
+from fastapi import APIRouter, Response
+
 from app.common.constants import BACKUP_ROLES
 from app.common.errors import ForbiddenError
-from app.core.deps import get_current_user, get_office_services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
+from app.core.deps import CurrentUser, get_office_services
 
-router = Router()
+router = APIRouter(prefix="/api/backup", tags=["backups"])
 
 
-@router.get("/api/backup/snapshot")
-def download_snapshot(request: HTTPRequest) -> Response:
-    user = get_current_user(request)
+@router.get("/snapshot")
+def download_snapshot(user: CurrentUser) -> Response:
     if user["role"] not in BACKUP_ROLES:
         raise ForbiddenError("Потрібна роль Керівник / ПТО / Бухгалтерія")
-    return JSONResponse(
-        get_office_services(user).backups.build_snapshot(),
-        indent=2,
-        headers={"Content-Disposition": 'attachment; filename="budkontrol-backup.json"'},
+    snapshot = get_office_services(user).backups.build_snapshot()
+    return Response(
+        json.dumps(snapshot, ensure_ascii=False, indent=2),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="budkontrol-backup.json"',
+            "Cache-Control": "no-store",
+        },
     )

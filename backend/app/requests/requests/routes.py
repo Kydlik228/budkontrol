@@ -1,63 +1,65 @@
-from __future__ import annotations
+from typing import Annotated, Any
 
-from decimal import InvalidOperation
-from typing import Any
+from fastapi import APIRouter, Depends, Response
 
+from app.auth.schemas import OkOut
+from app.common.errors import ForbiddenError
 from app.common.money import to_kop
-from app.core.deps import get_browser_user, get_current_user, get_office_services
+from app.core.deps import BrowserUserDep, CurrentUser, get_office_services
 from app.core.factories import Services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
-from app.requests.requests.schemas import RequestCreate, RequestOut
+from app.core.http import JSONBody, bad_request_errors
+from app.requests.requests.schemas import (
+    RequestCreate,
+    RequestCreatedOut,
+    RequestIdOut,
+    RequestListOut,
+    RequestOut,
+)
 from app.users.users.schemas import UserOut
 
-router = Router()
+router = APIRouter(prefix="/api", tags=["requests"])
 
-MAX_BODY_SIZE = 5 * 1024 * 1024
 SEARCH_FIELDS = ("number", "object_name", "executor", "items", "foreman", "engineer", "pto_comment")
+RequestBody = Annotated[dict[str, Any], Depends(
+    JSONBody(5 * 1024 * 1024, "Invalid JSON", size_error="Payload too large", size_status=413)
+)]
+ActionBody = Annotated[dict[str, Any], Depends(JSONBody(65535, "Невірні дані", size_error="Невірний розмір"))]
+ActionUser = Annotated[dict[str, Any], Depends(BrowserUserDep("Потрібно увійти.", 401))]
 
 
-@router.get("/api/requests")
-def get_requests(request: HTTPRequest) -> Response:
-    user = get_current_user(request)
-    status = request.query.get("status", [""])[0].strip().lower()
-    search = request.query.get("q", [""])[0].strip().lower()
-    items = [
-        RequestOut.from_request(r).model_dump()
-        for r in get_office_services(user).requests.get_visible(user)
-    ]
+@router.get("/requests")
+def get_requests(user: CurrentUser, status: str = "", q: str = "") -> RequestListOut:
+    status, search = status.strip().lower(), q.strip().lower()
+    items = [RequestOut.from_request(r) for r in get_office_services(user).requests.get_visible(user)]
     if status and status != "all":
-        items = [item for item in items if item["status"] == status]
+        items = [item for item in items if item.status == status]
     if search:
-        items = [item for item in items if search in " ".join(item[name] for name in SEARCH_FIELDS).lower()]
-    return JSONResponse({"user": UserOut.from_user(user).model_dump(), "items": items})
+        items = [
+            item for item in items
+            if search in " ".join(getattr(item, name) for name in SEARCH_FIELDS).lower()
+        ]
+    return RequestListOut(user=UserOut.from_user(user), items=items)
 
 
-@router.post("/api/requests")
-def create_request(request: HTTPRequest) -> Response:
-    user = get_current_user(request)
-    try:
-        if request.content_length > MAX_BODY_SIZE:
-            return JSONResponse({"error": "Payload too large"}, 413)
-        body = request.json()
-    except ValueError:
-        return JSONResponse({"error": "Invalid JSON"}, 400)
-    try:
+@router.post("/requests", status_code=201)
+def create_request(user: CurrentUser, body: RequestBody, response: Response) -> RequestCreatedOut | RequestIdOut:
+    with bad_request_errors():
         data = RequestCreate.from_body(body)
         if user["source"] == "browser" and user["role"] != "foreman":
-            return JSONResponse({"error": "Потрібен кабінет прораба"}, 403)
+            raise ForbiddenError("Потрібен кабінет прораба")
         services = get_office_services(user)
         if data.edit_id:
-            return _resubmit(services, user, data.edit_id, data)
+            _resubmit(services, user, data.edit_id, data)
+            response.status_code = 200
+            return RequestIdOut(id=data.edit_id)
         created = services.requests.create(
             user, data.project, data.executor, data.items_as_dicts(), data.description, data.due_date
         )
-    except (ValueError, TypeError, AttributeError) as exc:
-        return JSONResponse({"error": str(exc)}, 400)
-    item = RequestOut.from_request(created).model_dump()
-    return JSONResponse({"ok": True, "id": item["id"], "number": item["number"], "item": item}, 201)
+    item = RequestOut.from_request(created)
+    return RequestCreatedOut(id=item.id, number=item.number, item=item)
 
 
-def _resubmit(services: Services, user: dict[str, Any], request_id: int, data: RequestCreate) -> Response:
+def _resubmit(services: Services, user: dict[str, Any], request_id: int, data: RequestCreate) -> None:
     current = services.requests.get(request_id)
     unchanged = (
         current
@@ -66,25 +68,17 @@ def _resubmit(services: Services, user: dict[str, Any], request_id: int, data: R
         and current["due_date"] == data.due_date
     )
     if user["role"] != "foreman" or not unchanged:
-        return JSONResponse({"error": "Неможливо змінити об’єкт або дату під час виправлення."}, 403)
+        raise ForbiddenError("Неможливо змінити об’єкт або дату під час виправлення.")
     services.requests.resubmit(request_id, user, data.executor, data.items_as_dicts(), data.description)
-    return JSONResponse({"id": request_id})
 
 
-@router.post("/api/action")
-def execute_action(request: HTTPRequest) -> Response:
+@router.post("/action")
+def execute_action(user: ActionUser, body: ActionBody) -> OkOut:
     """Старий загальний маршрут. Інтерфейс викликає його лише для staff."""
-    try:
-        data = request.json_object(65535, "Невірний розмір", "Невірні дані")
-    except ValueError as exc:
-        return JSONResponse({"error": str(exc)}, 400)
-    user = get_browser_user(request, "Потрібно увійти.", 401)
-    try:
-        if not _run_action(get_office_services(user), user, data):
-            return JSONResponse({"error": "Дія недоступна"}, 403)
-    except (ValueError, TypeError, KeyError, InvalidOperation) as exc:
-        return JSONResponse({"error": str(exc)}, 400)
-    return JSONResponse({"ok": True})
+    with bad_request_errors():
+        if not _run_action(get_office_services(user), user, body):
+            raise ForbiddenError("Дія недоступна")
+    return OkOut()
 
 
 def _run_action(services: Services, user: dict[str, Any], data: dict[str, Any]) -> bool:

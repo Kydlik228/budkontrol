@@ -5,7 +5,6 @@ import hmac
 import json
 import time
 import urllib.parse
-from pathlib import Path
 from typing import Any
 
 
@@ -41,14 +40,3 @@ def verify_telegram_init_data(init_data: str, bot_token: str, max_age: int = 864
         return json.loads(pairs.get("user") or "null")
     except json.JSONDecodeError:
         return None
-
-
-def safe_static_path(root: Path, rel_path: str) -> Path | None:
-    candidate = (root / (rel_path.lstrip("/") or "index.html")).resolve()
-    try:
-        candidate.relative_to(root)
-    except ValueError:
-        return None
-    if candidate.is_dir():
-        candidate = candidate / "index.html"
-    return candidate if candidate.is_file() else None

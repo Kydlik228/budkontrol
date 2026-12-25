@@ -1,10 +1,11 @@
-from app.core.deps import get_current_user
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
-from app.users.users.schemas import UserOut
+from fastapi import APIRouter
 
-router = Router()
+from app.core.deps import CurrentUser
+from app.users.users.schemas import MeOut, UserOut
+
+router = APIRouter(prefix="/api", tags=["users"])
 
 
-@router.get("/api/me")
-def get_me(request: HTTPRequest) -> Response:
-    return JSONResponse({"user": UserOut.from_user(get_current_user(request)).model_dump()})
+@router.get("/me")
+def get_me(user: CurrentUser) -> MeOut:
+    return MeOut(user=UserOut.from_user(user))

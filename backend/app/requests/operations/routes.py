@@ -1,20 +1,17 @@
-from app.common.errors import AppError
-from app.core.deps import get_browser_user, get_office_services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
+from typing import Annotated, Any
 
-router = Router()
+from fastapi import APIRouter, Depends
 
-MAX_BODY_SIZE = 41_000_000
-BAD_REQUEST_ERRORS = (ValueError, KeyError, AttributeError, TypeError, OverflowError)
+from app.core.deps import BrowserUser, get_office_services
+from app.core.http import JSONBody, bad_request_errors
+
+router = APIRouter(prefix="/api", tags=["operations"])
+
+# Фото передаються всередині JSON у base64.
+OperationBody = Annotated[dict[str, Any], Depends(JSONBody(41_000_000))]
 
 
-@router.post("/api/operation")
-def execute_operation(request: HTTPRequest) -> Response:
-    user = get_browser_user(request)
-    try:
-        payload = request.json_object(MAX_BODY_SIZE, "Завеликий запит", "Перевірте дані")
-        return JSONResponse(get_office_services(user).operations.execute(user, payload))
-    except AppError:
-        raise
-    except BAD_REQUEST_ERRORS as exc:
-        return JSONResponse({"error": str(exc)[:180]}, 400)
+@router.post("/operation")
+def execute_operation(user: BrowserUser, payload: OperationBody) -> dict[str, Any]:
+    with bad_request_errors():
+        return get_office_services(user).operations.execute(user, payload)

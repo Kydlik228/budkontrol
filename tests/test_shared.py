@@ -1,6 +1,5 @@
-import os,tempfile,threading,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
+import os,tempfile,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
 from pathlib import Path
-from http.server import ThreadingHTTPServer
 tmp=tempfile.TemporaryDirectory()
 os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,SITE_DIR=str(Path('frontend').resolve()))
 os.environ["BK_STORAGE"]="sqlite"
@@ -12,15 +11,14 @@ from app.core.config import settings
 from app.core.database import Database
 from app.core.deps import get_training_services
 from app.core.factories import build_services
-from app.main import RequestHandler
 from app.training.service import resolve_tester
+from tests.live_server import LiveServer
 from telegram_bot.main import BudKontrolBot
 d=build_services(Database(settings.DB_PATH))
 for i,r in enumerate(['foreman','manager','pto','accountant','foreman'],1):d.user_repo.upsert(i,'','Test'+str(i),r,'Саша')
 d.projects.add('Office','Test')
-server=ThreadingHTTPServer(('127.0.0.1',0),RequestHandler)
-threading.Thread(target=server.serve_forever,daemon=True).start()
-base='http://127.0.0.1:'+str(server.server_port)
+server=LiveServer()
+base=server.url
 def mini():
  p={'user':'{"id":1}','auth_date':str(int(time.time()))}
  k=hmac.digest(b'WebAppData',b'test','sha256')

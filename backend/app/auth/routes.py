@@ -1,55 +1,42 @@
-from __future__ import annotations
+from typing import Annotated, Any
 
-from typing import Any
+from fastapi import APIRouter, Depends, Header
 
-from app.auth.schemas import TokenOut
-from app.common.errors import AppError, ForbiddenError, UnauthorizedError
+from app.auth.schemas import OkOut, TokenOut
+from app.common.errors import ForbiddenError, UnauthorizedError
 from app.core.config import settings
-from app.core.deps import get_browser_user, get_live_services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
+from app.core.deps import BrowserUserDep, LiveServices
+from app.core.http import JSONBody
 from app.core.security import verify_telegram_init_data
 
-router = Router()
+router = APIRouter(prefix="/api", tags=["auth"])
 
 MINI_APP_LOGIN_MAX_AGE = 300
+LoginBody = Annotated[dict[str, Any], Depends(JSONBody(65535, "Невірні дані", size_error="Невірний розмір"))]
 
 
-def _read_body(request: HTTPRequest) -> dict[str, Any]:
-    try:
-        return request.json_object(65535, "Невірний розмір", "Невірні дані")
-    except ValueError as exc:
-        raise AppError(str(exc)) from exc
-
-
-def _create_session(uid: int) -> Response:
-    token = get_live_services().auth.create_token(uid, "session")
-    return JSONResponse(TokenOut(token=token).model_dump())
-
-
-@router.post("/api/login")
-def login(request: HTTPRequest) -> Response:
-    user = get_live_services().auth.use_code(str(_read_body(request).get("code", "")))
+@router.post("/login")
+def login(body: LoginBody, services: LiveServices) -> TokenOut:
+    user = services.auth.use_code(str(body.get("code", "")))
     if not user:
         raise UnauthorizedError("Код недійсний або вже використаний.")
-    return _create_session(user["tg_id"])
+    return TokenOut(token=services.auth.create_token(user["tg_id"], "session"))
 
 
-@router.post("/api/mini")
-def login_mini_app(request: HTTPRequest) -> Response:
-    init_data = _read_body(request).get("initData")
+@router.post("/mini")
+def login_mini_app(body: LoginBody, services: LiveServices) -> TokenOut:
+    init_data = body.get("initData")
     profile = None
     if isinstance(init_data, str):
         profile = verify_telegram_init_data(init_data, settings.BOT_TOKEN, MINI_APP_LOGIN_MAX_AGE)
     if not isinstance(profile, dict) or type(profile.get("id")) is not int:
         raise UnauthorizedError("Відкрийте застосунок знову через меню Telegram.")
-    if not get_live_services().auth.get_profile(profile["id"]):
+    if not services.auth.get_profile(profile["id"]):
         raise ForbiddenError("Запросіть доступ через /start у боті.")
-    return _create_session(profile["id"])
+    return TokenOut(token=services.auth.create_token(profile["id"], "session"))
 
 
-@router.post("/api/logout")
-def logout(request: HTTPRequest) -> Response:
-    _read_body(request)
-    get_browser_user(request, "Потрібно увійти.", 401)
-    get_live_services().auth.logout(request.headers["X-Web-Session"])
-    return JSONResponse({"ok": True})
+@router.post("/logout", dependencies=[Depends(BrowserUserDep("Потрібно увійти.", 401))])
+def logout(services: LiveServices, x_web_session: Annotated[str, Header()]) -> OkOut:
+    services.auth.logout(x_web_session)
+    return OkOut()

@@ -25,9 +25,11 @@ class Settings(BaseSettings):
 
     # --- Вебсервер ---
     WEB_HOST: str = "0.0.0.0"
-    WEB_PORT: int = 8080
+    WEB_PORT: int = 8000
     SITE_DIR: Path = ROOT_DIR / "frontend"
     INIT_DATA_MAX_AGE: int = 86400
+    # Сторінка /docs з описом API, лише для розробки
+    API_DOCS: bool = False
 
     # --- Файли та резервні копії ---
     DATA_DIR: Path = Path("data")

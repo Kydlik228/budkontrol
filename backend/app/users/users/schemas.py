@@ -51,3 +51,7 @@ class MemberOut(BaseModel):
     engineer: str
     role: str = "foreman"
     active: bool = True
+
+
+class MeOut(BaseModel):
+    user: UserOut

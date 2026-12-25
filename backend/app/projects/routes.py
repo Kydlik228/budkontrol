@@ -1,25 +1,21 @@
-from app.common.errors import AppError
-from app.core.deps import get_browser_user, get_current_user, get_office_services
-from app.core.http import HTTPRequest, JSONResponse, Response, Router
+from typing import Annotated, Any
 
-router = Router()
+from fastapi import APIRouter, Depends
 
-MAX_BODY_SIZE = 41_000_000
+from app.core.deps import BrowserUser, CurrentUser, get_office_services
+from app.core.http import JSONBody, bad_request_errors
 
+router = APIRouter(prefix="/api", tags=["projects"])
 
-@router.get("/api/projects")
-def get_projects(request: HTTPRequest) -> Response:
-    user = get_current_user(request)
-    return JSONResponse({"items": get_office_services(user).projects.get_allowed(user)})
+ProjectBody = Annotated[dict[str, Any], Depends(JSONBody(65535))]
 
 
-@router.post("/api/project")
-def save_project(request: HTTPRequest) -> Response:
-    user = get_browser_user(request)
-    try:
-        data = request.json_object(MAX_BODY_SIZE, "Завеликий запит", "Перевірте дані")
-        return JSONResponse(get_office_services(user).projects.save(user, data))
-    except AppError:
-        raise
-    except (ValueError, KeyError, AttributeError, TypeError) as exc:
-        return JSONResponse({"error": str(exc)[:180]}, 400)
+@router.get("/projects")
+def get_projects(user: CurrentUser) -> dict[str, Any]:
+    return {"items": get_office_services(user).projects.get_allowed(user)}
+
+
+@router.post("/project")
+def save_project(user: BrowserUser, body: ProjectBody) -> dict[str, Any]:
+    with bad_request_errors():
+        return get_office_services(user).projects.save(user, body)

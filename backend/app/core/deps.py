@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import threading
-from typing import Any
+from typing import Annotated, Any
+
+from fastapi import Depends, Request
 
 from app.common.errors import AppError
 from app.core.config import settings
 from app.core.database import Database
 from app.core.factories import Services, build_services
-from app.core.http import HTTPRequest
 from app.training.service import SHARED_NAME
 
 _guard = threading.Lock()
@@ -39,16 +40,36 @@ def get_office_services(user: dict[str, Any]) -> Services:
     return get_training_services() if user.get("tester") else get_live_services()
 
 
-def get_current_user(request: HTTPRequest) -> dict[str, Any]:
+def close_services() -> None:
+    global _live, _training
+    with _guard:
+        for services in (_live, _training):
+            if services:
+                services.db.close()
+        _live = _training = None
+
+
+def get_current_user(request: Request) -> dict[str, Any]:
     return get_live_services().auth.authenticate(request.headers)
 
 
-def get_browser_user(request: HTTPRequest, message: str = "Немає доступу", status: int = 403) -> dict[str, Any]:
-    """Лише вхід через сесію сайту або Mini App."""
-    try:
-        user = get_current_user(request)
-    except AppError as exc:
-        raise AppError(message, status) from exc
-    if user["source"] != "browser":
-        raise AppError(message, status)
-    return user
+class BrowserUserDep:
+    """Лише вхід через сесію сайту або Mini App. Без status зберігається код самої помилки."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        self.message = message
+        self.status = status
+
+    def __call__(self, request: Request) -> dict[str, Any]:
+        try:
+            user = get_current_user(request)
+        except AppError as exc:
+            raise AppError(self.message, self.status or exc.status) from exc
+        if user["source"] != "browser":
+            raise AppError(self.message, self.status or 401)
+        return user
+
+
+CurrentUser = Annotated[dict[str, Any], Depends(get_current_user)]
+BrowserUser = Annotated[dict[str, Any], Depends(BrowserUserDep("Немає доступу", 403))]
+LiveServices = Annotated[Services, Depends(get_live_services)]

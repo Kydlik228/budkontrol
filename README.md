@@ -14,7 +14,7 @@
 | Міграції | backend/alembic/ |
 | Запуск бота, меню та команди | telegram_bot/main.py, handlers.py |
 | Telegram API і сповіщення | telegram_bot/client.py, delivery.py |
-| Локальна розробка | backend/app/scripts/dev_server.py, dev_login.py |
+| Локальна розробка | backend/app/scripts/dev_login.py |
 | Тести | tests/ |
 
 ## Структура бекенду
@@ -27,7 +27,7 @@
 | schemas.py | Формат вхідних і вихідних даних (Pydantic) |
 | repository.py | Лише SQL-запити |
 | service.py | Бізнес-логіка і транзакції |
-| routes.py | Адреси API |
+| routes.py | Адреси API (APIRouter) |
 
 | Домен | Що всередині |
 | --- | --- |
@@ -42,7 +42,7 @@
 | core | Налаштування, база, HTTP, збирання сервісів (factories.py, deps.py) |
 | common | Константи, помилки, гроші, дати, текст |
 
-`app/main.py` підключає всі маршрути, `app/models_registry.py` – усі моделі. Запит проходить шлях routes → service → repository.
+`app/main.py` створює застосунок FastAPI й підключає всі маршрути, `app/models_registry.py` – усі моделі. Запит проходить шлях routes → service → repository.
 
 ## Локальна розробка
 
@@ -66,10 +66,10 @@ poetry run alembic upgrade head
 
 | Команда | Що робить |
 | --- | --- |
-| `poetry run python -m app.scripts.dev_server` | Сервер на http://localhost:8080, перезапускається після змін у backend/app/ та backend/.env |
+| `poetry run uvicorn app.main:app --reload` | Сервер на http://localhost:8000, перезапускається після змін у коді. Після змін у backend/.env перезапустіть його самі |
 | `poetry run python -m app.scripts.dev_login` | Створює тестових працівників і друкує посилання для входу під кожною роллю |
 
-Після змін у frontend/ достатньо оновити сторінку. Скрипти dev_* не потрапляють у Docker, а `dev_login` відмовляється працювати з віддаленою базою.
+Після змін у frontend/ достатньо оновити сторінку. Опис API з можливістю пробних запитів: http://localhost:8000/docs (вмикає `API_DOCS=true`). Скрипт `dev_login` не потрапляє в Docker і відмовляється працювати з віддаленою базою.
 
 Усі налаштування описані в `backend/.env.example`. Тести файл `.env` не читають і працюють у тимчасовому SQLite.
 
@@ -91,7 +91,7 @@ poetry run alembic check
 
 | Що | Папка | Команда |
 | --- | --- | --- |
-| Сервер | backend/ | `poetry run python -m app.main` |
+| Сервер | backend/ | `poetry run uvicorn app.main:app` |
 | Бот | корінь | `poetry -P backend run python -m telegram_bot.main` |
 | Обидва разом, як у Docker | корінь | `poetry -P backend run python run_all.py` |
 
