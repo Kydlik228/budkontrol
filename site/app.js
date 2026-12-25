@@ -318,14 +318,15 @@ async function refresh(force=false){
  const mode=$('#registerMode'),toggle=$('#switchRegister');
  mode.hidden=!x.user.office_admin;
  mode.dataset.live=String(live);
- $('#modeInfo').textContent=live?'Робочі заявки · Лише перегляд':training?'Тестові заявки':'Робочий кабінет';
+ $('#modeInfo').textContent=live?'Робочі заявки · Лише перегляд':training?'Тестові заявки':role==='pto'?'ПТО':'Робочий кабінет';
  toggle.textContent=live?'До тестових заявок':'Робочі заявки';
  toggle.onclick=()=>{
    picker.value=live?(sessionStorage.getItem('bkPreviousTest')||'foreman'):'administrator';
    picker.onchange();
  };
+ const workLabel=x.user.office_admin&&!training&&role==='pto'?'ПТО':(x.user.work_role==='pto'?'ПТО':'Робочий кабінет');
  if(x.user.can_test){
-   picker.innerHTML=(x.user.training_only?'':'<option value="">Робочий кабінет</option>')+Object.entries(roles).filter(([v])=>v!=='administrator'||x.user.office_admin).map(([v,n])=>'<option value="'+v+'">'+(v==='administrator'?'':'Тест · ')+n+'</option>').join('');
+   picker.innerHTML=(x.user.training_only?'':'<option value="">'+workLabel+'</option>')+Object.entries(roles).filter(([v])=>v!=='administrator'||x.user.office_admin).map(([v,n])=>'<option value="'+v+'">'+(v==='administrator'?'':'Тест · ')+n+'</option>').join('');
  }
  picker.onchange=()=>{
    if(busy){picker.value=role;return}

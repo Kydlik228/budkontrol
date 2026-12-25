@@ -9,7 +9,7 @@ vm.runInThisContext(fs.readFileSync('site/receipts.js','utf8')+'\n'+fs.readFileS
  for(const v of navItems()){view=v;render()}
  for(const r of scoped())detail(r);
  if(role==='foreman'){
-   requestForm();if(!$('#modal').innerHTML.includes('price15'))throw Error('15 works')
+   requestForm();if(!$('#modal').innerHTML.includes('price1')||$('#modal').innerHTML.includes('price2')||!$('#addWork').onclick||WORK_LIMIT!==15)throw Error('dynamic work rows')
    receiptForm(null,'car');if(!$('#modal').innerHTML.includes('receiptRows'))throw Error('receipt gallery')
  }
  if(role==='accountant'){

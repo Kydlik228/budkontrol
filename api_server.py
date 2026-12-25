@@ -278,7 +278,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             admin = bool(u and bk_bot.is_office_admin(u["tg_id"], TEST_ID))
             if u and (admin or str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
                 requested = self.headers.get("X-Test-Role")
-                u = dict(u, can_test=True, office_admin=admin)
+                u = dict(u, can_test=True, office_admin=admin, work_role=u.get("role"))
                 if not requested and u.get("training_only"):
                     requested = "foreman"
                 if requested == "administrator" and admin:
@@ -585,6 +585,7 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
         "training_only": bool(user.get("training_only")),
         "office_admin": bool(user.get("office_admin")),
+        "work_role": user.get("work_role"),
         "can_test": bool(user.get("can_test")),
         "tester": bool(user.get("tester")),
         "tg_id": user.get("tg_id"),

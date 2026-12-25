@@ -1464,7 +1464,38 @@ def change_staff(db, actor, data, primary):
             raise
 
 
+def silent_delivery(now=None):
+    now=now or datetime.now(timezone.utc)
+    return not 9 <= now.astimezone(_kyiv_tz(now)).hour < 18
+
+
 class BudKontrolBot:
+    def protected_key(self,tid):
+        key="primary" if str(tid)==self.primary_tester else str(tid)
+        if key in ("primary","1885736974","861453634") and key in OFFICE_ADMINS:
+            return key
+
+    def sync_office_user(self,tid,restore=False):
+        key=self.protected_key(tid)
+        if not key:return False
+        with self.db.lock:
+            u=self.db.get_user(tid) or {}
+            if not restore and u and (not u["active"] or u["role"]=="blocked"):return False
+            if key=="861453634" and (not u or (u["active"] and u["role"]!="blocked")):
+                return True
+            role="pending" if key=="861453634" else "pto"
+            if u.get("role")!=role or not u.get("active"):
+                self.db.upsert_user(tid,u.get("username",""),u.get("full_name") or OFFICE_ADMINS[key],role)
+        return True
+
+    def menu(self,tid):
+        self.db.clear_state(tid)
+        if self.tg:
+            kb=rkb([["👥 Працівники та ролі","＋ Додати працівника"],["🔑 Код для браузера","🛡 Відновити адміна"]]) if self.admin(tid) else {"remove_keyboard":True}
+            self.send(tid,"Меню БудКонтролю",kb)
+        return self.home(tid)
+
+
     def __init__(self, db: Database, tg: TelegramClient, admin_pin: str) -> None:
         self.db = db
         self.primary_tester = resolve_tester(db)
@@ -1487,6 +1518,7 @@ class BudKontrolBot:
                 "text": part,
                 "parse_mode": "HTML",
                 "disable_web_page_preview": True,
+                "disable_notification":silent_delivery(),
             }
             if rm is not None:
                 payload["reply_markup"] = rm
@@ -1530,6 +1562,7 @@ class BudKontrolBot:
             x for x in (tg_user.get("first_name") or "", tg_user.get("last_name") or "") if x
         ).strip() or username or str(tid)
         existing = self.db.get_user(tid)
+        if self.protected_key(tid):return existing
         if tid in ADMIN_IDS:
             if not existing or existing["role"] != "manager" or not existing["active"]:
                 return self.db.upsert_user(tid, username, existing["full_name"] if existing else fallback_name, "manager", active=1)
@@ -1612,18 +1645,18 @@ class BudKontrolBot:
         if not tid or msg.get("chat",{}).get("type")!="private" or msg["chat"]["id"]!=tid:return
         text=(msg.get("text") or "").strip()
         self.ensure_admin_if_listed(tg)
-        if text.startswith("/start"):
-            self.db.clear_state(tid)
-            if self.tg:
-                self.send(tid,"Вітаємо в БудКонтролі.",{"remove_keyboard":True})
-            return self.home(tid)
+        if text in ("/admin res","🛡 Відновити адміна"):
+            if not self.sync_office_user(tid,restore=True):
+                return self.send(tid,"Недостатньо прав.",{"remove_keyboard":True})
+            self.send(tid,"Права адміністратора відновлено. У застосунку оберіть «Адміністратор».")
+            return self.menu(tid)
+        if text.startswith("/start") or text in ("/app","/test","/cancel"):return self.menu(tid)
+        if self.admin(tid):
+            text={"👥 Працівники та ролі":"/user","＋ Додати працівника":"/user add","🔑 Код для браузера":"/site"}.get(text,text)
         if text=="/site":return self.issue_code(tid)
         if text=="/id":return self.send(tid,f"Telegram ID: <code>{tid}</code>")
-        if text in ("/app","/test","/cancel"):
-            self.db.clear_state(tid)
-            return self.home(tid)
         state=self.db.get_state(tid)
-        if not self.admin(tid):return self.home(tid)
+        if not self.admin(tid):return self.menu(tid)
         try:
             if state and state['flow']=='staff' and state['step']=='add' and not text.startswith('/'):
                 text="/user add "+text
@@ -1634,7 +1667,7 @@ class BudKontrolBot:
             m=re.fullmatch(r"/user (add|level|delete) ([1-9][0-9]{0,15})(?: (.+))?",text)
             if not m:
                 if text.startswith("/user"):return self.send(tid,"/user add ID ПІБ\n/user level ID\n/user delete ID")
-                return self.home(tid)
+                return self.menu(tid)
             action,raw,name=m.groups()
             target=int(raw)
             if action=="add":
@@ -1662,7 +1695,7 @@ class BudKontrolBot:
                     for target in admins:
                         if self.admin(target):self.send(target,f"Запит на доступ · {esc(name)} · {tid}",ikb([[("Розглянути",f"person:{tid}")]]))
                 return self.send(tid,"Запит передано адміністраторам.")
-            if not self.admin(tid):return self.home(tid)
+            if not self.admin(tid):return self.menu(tid)
             if data=="add":
                 self.db.set_state(tid,"staff","add",{})
                 return self.send(tid,"Надішліть Telegram ID і ПІБ через пробіл. Потім оберіть роль.\n/cancel — скасувати.")
@@ -1698,7 +1731,7 @@ class BudKontrolBot:
                         req=self.db.get_request(n["id"]) if n.get("own") else None
                         if not n.get("own") or (req and req["person_tg_id"]==tid):
                             try:
-                                self.tg.call("sendMessage",{"chat_id":tid,"text":n["text"],"reply_markup":self.buttons(tid)},timeout=10)
+                                self.tg.call("sendMessage",{"chat_id":tid,"text":n["text"],"disable_notification":silent_delivery(),"reply_markup":self.buttons(tid)},timeout=10)
                             except TelegramError as e:
                                 if e.code not in (400,403):raise
                     with self.db.lock:self.db.conn.execute("DELETE FROM meta WHERE key=?",(key,))
@@ -1733,6 +1766,8 @@ class BudKontrolBot:
         log.info("Бот запущено: @%s (%s)", me.get("username"), me.get("first_name"))
         log.info("Storage bot: %s", getattr(self.db.conn, "engine", "sqlite"))
         log.info("Папка фото/документів: %s", UPLOADS_DIR)
+        for uid in (self.primary_tester,"1885736974"):
+            if uid.isdigit():self.sync_office_user(int(uid))
         try:self.configure()
         except Exception:log.warning("Telegram menu configuration failed")
         threading.Thread(target=self.notifications,daemon=True).start()

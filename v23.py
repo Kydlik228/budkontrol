@@ -167,7 +167,7 @@ def notify_request(db,u,p,rid):
     owner=db.conn.execute("SELECT person_tg_id FROM requests WHERE id=?",(rid,)).fetchone()[0]
     text=f"БудКонтроль · №{rid}\n{label}"
     if role:
-        for tid in db.notify_targets({role},exclude_id=u["tg_id"]):notice(db,tid,role,text)
+        for tid in db.notify_targets({role}):notice(db,tid,role,text)
     if owner and owner!=u["tg_id"]:
         notice(db,owner,"foreman",text,id=rid,own=True)
 
