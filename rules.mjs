@@ -1,4 +1,4 @@
-const ROLE={foreman:'Прораб',pto:'ПТО',accountant:'Бухгалтерія',manager:'Керівник',engineerS:'Гол. інженер · Саша',engineerO:'Гол. інженер · Олег'};
+const ROLE={administrator:'Адміністратор',foreman:'Прораб',pto:'ПТО',accountant:'Бухгалтерія',manager:'Керуючий (ГІП)',engineerS:'Гол. інженер · Саша',engineerO:'Гол. інженер · Олег'};
 const teams=['Саша','Олег'], money=n=>new Intl.NumberFormat('uk-UA',{maximumFractionDigits:2}).format(n)+' ₴', now=()=>new Date().toISOString();
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'});
 class Fail extends Error{constructor(status,message){super(message);this.status=status}}
@@ -12,7 +12,7 @@ const amount=(r,max)=>{let n=cents(r);if(n<=0||n>max)fail(400,'Сума пере
 const date=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)fail(400,'Некоректна дата.');return v};
 const all=async(q)=>(await q.all()).results;
 const decode=row=>({...JSON.parse(row.record),id:row.id,version:row.version});
-const canManage=u=>['manager','pto'].includes(u.role);
+const canManage=u=>['administrator','manager','pto'].includes(u.role);
 const canProjects=u=>canManage(u)||['engineerS','engineerO'].includes(u.role);
 const engineer=u=>u.role==='engineerS'?'Саша':u.role==='engineerO'?'Олег':null;
 const canRead=(u,row)=>u.role==='foreman'?row.creator_email===u.email:engineer(u)?row.engineer===engineer(u):true;
@@ -69,7 +69,7 @@ const noOf=(r,id)=>r.legacy?.sourceNumber?r.legacy.sourceNumber+' · Excel':Stri
 const correction=(r,u,kind,reason,detail)=>{const c={id:crypto.randomUUID(),date:now(),actor:actorName(u),kind,reason,detail,posting:null};(r.corrections??=[]).push(c);audit(r,u,'Завдання бухгалтерії · '+kind+': '+detail+' · Причина: '+reason);return c};
 function adjustLegacyReport(r,p,delta){if(r.legacy&&p.historical){const l=r.legacy;l.reportAdjustment=Math.round(((l.reportAdjustment||0)+delta)*100)/100;if(l.sourceReported+l.reportAdjustment<0)fail(400,'Сума перевищує зведений історичний звіт. Спочатку звірте дані.');}}
 async function transferReport(env,u,row,r,p){
- if(u.role!=='pto')fail(403,'Лише ПТО переносить розписки.');
+ if(!['administrator','pto'].includes(u.role))fail(403,'Лише ПТО переносить розписки.');
  const source=r.reports.find(x=>x.id===p.reportId&&['accepted','pending'].includes(x.state));
  if(!source||r.kind==='receipt')fail(400,'Оберіть активну розписку за роботи.');
  const reason=str(p.reason,2000,true);
@@ -99,7 +99,7 @@ async function transferReport(env,u,row,r,p){
  return {id:row.id};
 }
 async function editPtoRequest(env,u,r,p){
- if(u.role!=='pto')fail(403,'Редагування доступне тільки ПТО.');
+ if(!['administrator','pto'].includes(u.role))fail(403,'Редагування доступне тільки ПТО.');
  const reason=str(p.reason,2000,true), before={project:r.project,person:r.person,executor:r.executor,created:r.created,due:r.due,title:r.title,amount:r.amount,approved:r.approved,description:r.description,workItems:r.workItems,receipts:r.receipts,receiptType:r.receiptType,note:r.note};
  const project=str(p.project,160,true);if(project!==r.project&&!env.projects.some(x=>x.name===project))fail(400,'Оберіть існуючий об’єкт.');
  r.project=project;r.executor=str(p.executor,100);r.created=p.created&&p.created!==String(r.created||'').slice(0,10)?date(p.created):r.created;r.due=p.due?date(p.due):'';r.description=str(p.description,2000);r.note=str(p.note,2000);
@@ -114,7 +114,7 @@ async function editPtoRequest(env,u,r,p){
  if(r.stage==='approved'){r.approved=r.kind==='receipt'?r.amount:amount(p.approved,cents(r.amount));if(r.legacy)r.legacy.approvalAdjustment=Math.round(((r.legacy.approvalAdjustment||0)+r.approved-before.approved)*100)/100;}
  if(r.legacy?.missingRequired&&r.project!=='Не вказано'&&r.person!=='Не вказано'&&r.amount>0)r.legacy.missingRequired=false;
  (r.revisions??=[]).push({date:now(),actor:actorName(u),reason,before});
- audit(r,u,'ПТО відредагував заявку: '+reason+' · Сума '+money(before.amount)+' → '+money(r.amount)+' · Об’єкт '+before.project+' → '+r.project);
+ audit(r,u,'Редагування заявки: '+reason+' · Сума '+money(before.amount)+' → '+money(r.amount)+' · Об’єкт '+before.project+' → '+r.project);
  if(r.stage==='approved')correction(r,u,'Редагування заявки',reason,'№'+(r.legacy?.sourceNumber||'')+' · '+before.project+' → '+r.project+'; сума '+money(before.amount)+' → '+money(r.amount)+'; погоджено '+money(before.approved)+' → '+money(r.approved)+'. Звірити облік, не дублювати оплату або звіт.');
 }
 async function operation(env,u,p,uploads){
@@ -137,11 +137,11 @@ async function operation(env,u,p,uploads){
  if(r.legacy?.missingRequired&&!['ptoEdit','correct1c'].includes(a))fail(409,'В історичній заявці бракує вихідних даних. Потрібна звірка з ПТО.');
  if(a==='cancelRequest'&&editableDraft){
   r.stage='cancelled';r.cancelledAt=now();r.cancelledBy=actorName(u);audit(r,u,'Прораб відкликав заявку до погодження ПТО');
- }else if(a==='ptoEdit'&&u.role==='pto'){
+ }else if(a==='ptoEdit'&&['administrator','pto'].includes(u.role)){
   const previous=r.person;await editPtoRequest(env,u,r,p);
   if(p.person&&p.person!==previous){const m=env.members.find(x=>x.name===str(p.person,100,true));if(!m||!teams.includes(m.engineer))fail(400,'Оберіть активного прораба з призначеною командою.');r.person=m.name;r.engineer=m.engineer;row.creator_email=m.email;audit(r,u,'Змінено прораба: '+previous+' → '+r.person);if(r.stage==='approved'&&r.corrections?.length)r.corrections.at(-1).detail+=' · Прораб: '+previous+' → '+r.person;if(r.legacy?.missingRequired&&r.project!=='Не вказано'&&r.amount>0)r.legacy.missingRequired=false;}
 
- }else if(a==='editReport'&&u.role==='pto'){
+ }else if(a==='editReport'&&['administrator','pto'].includes(u.role)){
   const x=r.reports.find(x=>x.id===p.reportId&&x.state!=='moved');if(!x)fail(404,'Розписку не знайдено.');
   const reason=str(p.reason,2000,true),before={amount:x.amount,date:x.date,note:x.note,posting:x.posting||null};
   x.amount=amount(p.amount,100000000000);x.date=p.date&&p.date!==String(x.date||'').slice(0,10)?date(p.date):x.date;x.note=str(p.note,2000);
@@ -149,34 +149,34 @@ async function operation(env,u,p,uploads){
   (x.revisions??=[]).push({date:now(),actor:actorName(u),reason,before});
   audit(r,u,'Виправлено розписку: '+money(before.amount)+' → '+money(x.amount)+' · '+reason);
   if(x.state==='accepted')correction(r,u,'Виправлення розписки',reason,'№'+noOf(r,row.id)+' · '+money(before.amount)+' → '+money(x.amount)+' · '+(x.posting?'Виправити попереднє проведення 1С.':'Звірити перед проведенням; не дублювати.'));
- }else if(a==='correct1c'&&u.role==='accountant'){
+ }else if(a==='correct1c'&&['administrator','accountant'].includes(u.role)){
   const c=(r.corrections||[]).find(x=>x.id===p.correctionId&&!x.posting);if(!c)fail(409,'Коригування вже проведено або не знайдено.');
   c.posting={date:now(),actor:actorName(u),reference:str(p.reference,120)};audit(r,u,'Коригування в 1С підтверджено: '+c.detail);
  }else if(a==='editReceipt'&&editableDraft&&r.kind==='receipt'){
   const wasReturned=r.stage==='returned',oldAmount=r.amount;const fields=await applyReceiptFields(env,u,p,uploads,r),archive=[...(r.archivedAttachments||[]),...(r.attachments||[]).filter(f=>!fields.attachments.some(x=>x.key===f.key))];(r.revisions??=[]).push({date:now(),actor:actorName(u),reason:'Редагування прорабом до погодження',before:{project:r.project,amount:r.amount,description:r.description,receipts:r.receipts,receiptType:r.receiptType,note:r.note}});Object.assign(r,fields,{stage:'new',note:'',archivedAttachments:archive});audit(r,u,(wasReturned?'Повторно подано відшкодування чеків на ':'Відшкодування відредаговано до погодження: '+money(oldAmount)+' → ')+money(r.amount));
  }else if(a==='edit'&&editableDraft&&r.kind!=='receipt'){
   const wasReturned=r.stage==='returned',oldAmount=r.amount,fields=await applyFields(env,u,p,r);(r.revisions??=[]).push({date:now(),actor:actorName(u),reason:'Редагування прорабом до погодження',before:{project:r.project,amount:r.amount,workItems:r.workItems,executor:r.executor,description:r.description,due:r.due,note:r.note,workFlags:r.workFlags}});Object.assign(r,fields,{stage:'new',note:'',workFlags:[],files:[...r.files,...uploads.map(x=>x.name)],attachments:[...(r.attachments||[]),...uploads]});audit(r,u,wasReturned?'Повторно подано заявку':'Заявку відредаговано до погодження: '+money(oldAmount)+' → '+money(r.amount));
- }else if(a==='approve'&&u.role==='pto'&&r.stage==='new'){
+ }else if(a==='approve'&&['administrator','pto'].includes(u.role)&&r.stage==='new'){
   r.approved=amount(p.amount,cents(r.amount));if(r.kind==='receipt'&&r.approved!==r.amount)fail(400,'Відшкодування погоджується на повну суму чеків. Якщо суми не збігаються, поверніть заявку.');const flags=reviewWorkFlags(r,p,note);r.stage='approved';r.review=now();r.note=note;audit(r,u,'Погоджено '+money(r.approved)+flags+(note?' · Коментар: '+note:''));if(r.kind==='receipt')audit(r,u,'Автоматично відзвітовано '+money(r.approved)+' за чеками; передано в бухгалтерію для проведення в 1С.');
- }else if(a==='return'&&u.role==='pto'&&r.stage==='new'){
+ }else if(a==='return'&&['administrator','pto'].includes(u.role)&&r.stage==='new'){
   r.note=str(p.note,2000,true);const flags=reviewWorkFlags(r,p,r.note);r.stage='returned';audit(r,u,'Повернуто на доопрацювання: '+r.note+flags);
- }else if(a==='pay'&&u.role==='accountant'&&r.stage==='approved'){
+ }else if(a==='pay'&&['administrator','accountant'].includes(u.role)&&r.stage==='approved'){
   const val=amount(p.amount,b.due),d=date(p.date);if(d>today())fail(400,'Дата оплати не може бути в майбутньому.');const method=p.method;if(!['Безготівково','Готівка','Не вказано'].includes(method))fail(400,'Оберіть спосіб оплати.');
   r.payments.push({amount:val,date:d,method,note,actor:actorName(u)});audit(r,u,'Зафіксовано оплату '+money(val));
  }else if(a==='report'&&owned&&r.kind!=='receipt'&&r.stage==='approved'){
   const val=amount(p.amount,b.reportAvailable);
   r.reports.push({id:crypto.randomUUID(),amount:val,date:now(),note,state:'pending',files:uploads.map(x=>x.name),attachments:uploads});audit(r,u,'Подано звіт '+money(val));
- }else if(['acceptReport','rejectReport'].includes(a)&&u.role==='pto'){
+ }else if(['acceptReport','rejectReport'].includes(a)&&['administrator','pto'].includes(u.role)){
   const report=r.reports.find(x=>x.id===p.reportId&&x.state==='pending');if(!report)fail(409,'Звіт вже оброблено.');
   report.state=a==='acceptReport'?'accepted':'rejected';report.comment=a==='rejectReport'?str(p.note,2000,true):note;report.review=now();audit(r,u,(a==='acceptReport'?'Погоджено звіт ':'Повернуто звіт ')+money(report.amount));
- }else if(a==='post1c'&&u.role==='accountant'){
+ }else if(a==='post1c'&&['administrator','accountant'].includes(u.role)){
   const target=r.kind==='receipt'?(r.stage==='approved'&&p.reportId==='receipt'?r:null):r.reports.find(x=>x.id===p.reportId&&x.state==='accepted');
   if(!target)fail(409,'Спочатку ПТО має погодити звіт або відшкодування.');
   if(target.posting)fail(409,'Операцію вже проведено в 1С.');
   if(typeof p.reference!=='string'||!p.reference.trim())fail(400,'Введіть номер документа 1С або «нема».');
   target.posting={date:now(),actor:actorName(u),reference:str(p.reference,120,true)};
   audit(r,u,'Підтверджено проведення в 1С: '+money(r.kind==='receipt'?r.approved:target.amount)+(target.posting.reference?' · '+target.posting.reference:''));
- }else if(a==='refund'&&u.role==='accountant'&&r.kind!=='receipt'&&r.stage==='approved'){
+ }else if(a==='refund'&&['administrator','accountant'].includes(u.role)&&r.kind!=='receipt'&&r.stage==='approved'){
   const val=amount(p.amount,b.refundAvailable),d=date(p.date);if(d>today())fail(400,'Дата не може бути в майбутньому.');
   r.refunds.push({amount:val,date:d,note:str(p.note,2000,true),actor:actorName(u)});audit(r,u,'Повернення залишку '+money(val));
  }else fail(403,'Дія недоступна для вашої ролі або поточного статусу.');

@@ -23,12 +23,12 @@ def projects(db,u):
 
 def project(db,u,p):
     role=u["role"]
-    if role not in ("manager","pto","engineerS","engineerO"): raise ValueError("Немає доступу")
+    if role not in ("administrator","manager","pto","engineerS","engineerO"): raise ValueError("Немає доступу")
     eng={"engineerS":"Саша","engineerO":"Олег"}.get(role,p.get("engineer"))
     if eng not in ("Саша","Олег","Обидва"): raise ValueError("Виберіть команду")
     name=" ".join(p["name"].split())
     if p.get("action")=="assign":
-        if role not in ("manager","pto") or not any(x["name"]==name for x in db.list_projects()): raise ValueError("Перевірте права і назву")
+        if role not in ("administrator","manager","pto") or not any(x["name"]==name for x in db.list_projects()): raise ValueError("Перевірте права і назву")
     else: db.add_project(name,u["full_name"])
     put(db,'project:'+name,eng)
     return {"ok":True}
@@ -113,7 +113,7 @@ class Rejected(ValueError):
         super().__init__(reason)
 
 def operate(db,u,p,files):
-    if u["role"] not in ('foreman','pto','accountant'):raise Rejected(403,"Немає доступу")
+    if u["role"] not in ('administrator','foreman','pto','accountant'):raise Rejected(403,"Немає доступу")
     new=p['action'] in ('new','newReceipt')
     uid=str(u["tg_id"])
     if new:
@@ -172,6 +172,8 @@ def notify_request(db,u,p,rid):
         notice(db,owner,"foreman",text,id=rid,own=True)
 
 def transact(db,u,p,is_project=False):
+    if u["role"]=="administrator" and (not u.get("office_admin") or u.get("tester")):
+        raise Rejected(403,"Немає доступу")
     docs=p.pop('_uploads',[])
     if len(docs)>15 or (docs and p.get('action') not in ('new','newReceipt','edit','editReceipt','report')):raise ValueError("Перевірте файли")
     files=[upload(x) for x in docs]

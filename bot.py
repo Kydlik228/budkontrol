@@ -47,7 +47,7 @@ ROLE_LABELS = {
     "foreman": "Прораб",
     "pto": "ПТО",
     "accountant": "Бухгалтерія",
-    "manager": "Керівник",
+    "manager": "Керуючий (ГІП)",
     "engineerS": "Гол. інженер · Саша",
     "engineerO": "Гол. інженер · Олег",
     "pending": "Очікує доступу",
@@ -790,7 +790,7 @@ class Database:
     def _add_history_tx(self, req_id: int, actor: str, role_key: str, action: str) -> None:
         self.conn.execute(
             "INSERT INTO history(request_id, date, actor, role, action) VALUES(?, ?, ?, ?, ?)",
-            (req_id, now_utc_iso(), actor, ROLE_LABELS.get(role_key, role_key), action),
+            (req_id, now_utc_iso(), actor, "Адміністратор" if role_key=="administrator" else ROLE_LABELS.get(role_key, role_key), action),
         )
 
     def create_request(
@@ -1616,7 +1616,7 @@ class BudKontrolBot:
         u=self.db.get_user(target)
         if not u:raise ValueError("Профіль не знайдено. Введіть /user add ID Прізвище Ім’я.")
         label=f"<b>{esc(u['full_name'])}</b> · <code>{target}</code>\n{ROLE_LABELS.get(u['role'],'')} {esc(u['engineer'])}"
-        options={"foreman":"Прораб","pto":"ПТО","accountant":"Бухгалтерія","engineerS":"Інженер · Саша","engineerO":"Інженер · Олег","manager":"Керівник","blocked":"Видалити доступ"}
+        options={"manager":"Керуючий (ГІП)","engineerS":"ГІП · Саша","engineerO":"ГІП · Олег","pto":"ПТО","accountant":"Бухгалтер","foreman":"Прораб","blocked":"Видалити доступ"}
         if not choice:
             buttons=[(name,f"role:{target}:{key}") for key,name in options.items()]
             return self.send(tid,label+"\nОберіть нову роль.",ikb([buttons[i:i+2] for i in range(0,len(buttons),2)]+[[("До списку","staff:0")]]))
@@ -1726,6 +1726,21 @@ class BudKontrolBot:
             self.home(tid)
         except ValueError as e:self.send(tid,esc(str(e)))
 
+    def sync_contacts(self):
+        while not self.stop_event.is_set():
+            for key in OFFICE_ADMINS:
+                uid=self.primary_tester if key=="primary" else key
+                if not uid.isdigit():continue
+                try:
+                    profile=self.tg.call("getChat",{"chat_id":int(uid)},timeout=5)
+                    if profile.get("id")!=int(uid) or profile.get("type")!="private":continue
+                    name=profile.get("username") or ""
+                    with self.db.lock:
+                        v23.put(self.db,"contact:"+uid,dict(username=name,updated=time.time()))
+                except Exception:
+                    log.warning("Не вдалося оновити контакт адміністратора")
+            self.stop_event.wait(3600)
+
     def notifications(self):
         while not self.stop_event.wait(3):
             try:
@@ -1778,6 +1793,7 @@ class BudKontrolBot:
             if uid.isdigit():self.sync_office_user(int(uid))
         try:self.configure()
         except Exception:log.warning("Telegram menu configuration failed")
+        threading.Thread(target=self.sync_contacts,daemon=True).start()
         threading.Thread(target=self.notifications,daemon=True).start()
         t = threading.Thread(target=self._backup_loop, daemon=True)
         t.start()

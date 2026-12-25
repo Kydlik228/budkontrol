@@ -16,7 +16,7 @@ threading.Thread(target=srv.serve_forever,daemon=True).start()
 base='http://127.0.0.1:'+str(srv.server_port)
 def call(uid,body=None,path='operation',expect=200):
  try:
-  res=http.urlopen(http.Request(base+'/api/'+path,json.dumps(body).encode() if body else None,{'X-Web-Session':tokens[uid]}))
+  res=http.urlopen(http.Request(base+'/api/'+path,json.dumps(body).encode() if body else None,{'X-Web-Session':tokens[uid],'X-Test-Role':'administrator' if uid==7 else ''}))
   assert expect==200
   return res.read() if path.startswith('file?') else json.load(res)
  except urllib.error.HTTPError as ex:
@@ -78,6 +78,17 @@ assert any(n["uid"]==3 and "погоджено" in n["text"] for n in notices)
 assert all(n["uid"]!=5 for n in notices)
 import subprocess
 subprocess.run(["node","test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
+bot.OFFICE_ADMINS={"7":"Example"}
+tokens[7]=db.web_token(7,'session')
+assert call(1,path='office')['contacts'][0]['id']=='7'
+call(7,dict(name='Admin site',engineer='Саша'),'project')
+call(7,dict(action='assign',name='Admin site',engineer='Олег'),'project')
+rid=call(1,dict(work,clientId='admin-test'))['id']
+action(7,rid,'ptoEdit',reason='fix',project='A',executor='Changed',workItems=work['workItems'])
+action(7,rid,'approve',amount=150)
+action(7,rid,'pay',amount=50,method='Готівка',date=today)
+assert db.get_request(rid)['paid_kop']==5000
+assert read(rid)['history'][-1]['role']=='Адміністратор'
 if os.getenv("UI_CHECK"):
  import subprocess
  bot.OFFICE_ADMINS={"7":"Example"}

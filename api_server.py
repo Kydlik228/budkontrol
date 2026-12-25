@@ -59,7 +59,7 @@ DEV_MODE = False
 SEED_DEMO_IF_EMPTY = os.getenv("SEED_DEMO_IF_EMPTY", "0").strip() == "1"
 INIT_DATA_MAX_AGE = int(os.getenv("INIT_DATA_MAX_AGE", "86400"))
 
-ADMIN_ROLES = {"manager", "pto", "accountant"}
+ADMIN_ROLES = {"administrator","manager", "pto", "accountant"}
 BLOCKED_ROLES = {"pending", "blocked"}
 
 DB: bk_bot.Database | None = None
@@ -367,12 +367,23 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                 db.conn.execute("BEGIN")
                 try:
                     result=db.build_snapshot(u)
-                    if u["role"]=="pto":
+                    if u["role"] in ("administrator","pto"):
                         result["members"]=[dict(name=x["full_name"],engineer=x["engineer"],role="foreman",active=True) for x in db.list_users("foreman")]
                     if u["role"]=="administrator" and u.get("office_admin"):
                         result["staff"]=staff_list(db)
                 finally: db.conn.rollback()
-            self.send_json(200,dict(result,user=_public_user(u)))
+            contacts=[]
+            live_db=get_database()
+            with live_db.lock:
+                for key,name in bk_bot.OFFICE_ADMINS.items():
+                    uid=TEST_ID if key=="primary" else key
+                    if not uid.isdigit():continue
+                    account=live_db.get_user(int(uid))
+                    if account and (not account["active"] or account["role"]=="blocked"):continue
+                    info=v23.get(live_db,"contact:"+uid,{})
+                    handle=info.get("username","") if info.get("updated",0)>bk_bot.time.time()-7200 else ""
+                    contacts.append(dict(id=uid,name=name,username=handle))
+            self.send_json(200,dict(result,user=_public_user(u),contacts=contacts))
             return
         if path == "/api/me":
             user, status = self.authenticate()
