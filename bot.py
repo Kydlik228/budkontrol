@@ -1435,6 +1435,13 @@ def rkb(rows: list[list[str]]) -> dict[str, Any]:
     }
 
 
+def staff_name(value):
+    name=" ".join(value.split()) if isinstance(value,str) else ""
+    if not name or len(name)>100 or not any(c.isalpha() for c in name) or "\x00" in name:
+        raise ValueError("Введіть ПІБ до 100 символів.")
+    return name
+
+
 def change_staff(db, actor, data, primary):
     tid = int(data["id"])
     role = data["newRole"]
@@ -1443,7 +1450,9 @@ def change_staff(db, actor, data, primary):
     own = tid==actor["tg_id"] and is_office_admin(tid,primary)
     if (own and role=="blocked") or (not own and (tid==actor["tg_id"] or tid in ADMIN_IDS or is_office_admin(tid,primary))):
         raise ValueError("Цей обліковий запис захищений")
-    if role not in ("foreman","engineerS","engineerO","pto","manager","accountant","blocked"):
+    if "newName" in data and not isinstance(data.get("oldName"),str):
+        raise ValueError("Оновіть профіль працівника.")
+    if role not in ("keep","foreman","engineerS","engineerO","pto","manager","accountant","blocked"):
         raise ValueError("Невідома роль")
     engineer = data.get("engineer") if role=="foreman" else engineer_for_role(role) or ""
     if role=="foreman" and engineer not in ENGINEERS:
@@ -1454,11 +1463,22 @@ def change_staff(db, actor, data, primary):
             if own and data.get("oldRole")=="" and not db.get_user(tid):
                 db.upsert_user(tid,"",OFFICE_ADMINS.get(str(tid)) or OFFICE_ADMINS["primary"],"pending")
                 data=dict(data,oldRole="pending")
-            changed = db.conn.execute(
-                "UPDATE users SET role=?,engineer=?,active=?,requested_role='' WHERE tg_id=? AND role=? AND engineer=?",
-                (role,engineer,int(role!="blocked"),tid,data["oldRole"],data["oldEngineer"]))
+            current=db.get_user(tid)
+            if not current:raise ValueError("Профіль не знайдено.")
+            old_name=data.get("oldName",current["full_name"])
+            name=staff_name(data["newName"]) if "newName" in data else current["full_name"]
+            match=(tid,data["oldRole"],data["oldEngineer"],old_name)
+            where=" WHERE tg_id=? AND role=? AND engineer=? AND full_name=?"
+            if role=="keep":
+                changed=db.conn.execute("UPDATE users SET full_name=?"+where,(name,*match))
+            else:
+                changed=db.conn.execute("UPDATE users SET full_name=?,role=?,engineer=?,active=?,requested_role=''"+where,
+                                        (name,role,engineer,int(role!="blocked"),*match))
             if changed.rowcount != 1:
                 raise ValueError("Дані змінилися. Оновіть сторінку.")
+            if role=="keep":
+                db._commit()
+                return
             if own:
                 v23.put(db,"admin_home:"+str(tid),False)
             else:
@@ -1632,7 +1652,12 @@ class BudKontrolBot:
             label+="\nВласна робоча роль · /admin res — повернутися до адміністратора"
         if not choice:
             buttons=[(name,f"role:{target}:{key}") for key,name in options.items()]
+            buttons.append(("✏️ Змінити ПІБ",f"role:{target}:rename"))
             return self.send(tid,label+"\nОберіть нову роль.",ikb([buttons[i:i+2] for i in range(0,len(buttons),2)]+[[("До списку","staff:0")]]))
+        if choice=="rename":
+            self.db.set_state(tid,"staff","rename",dict(id=target,newRole="keep",oldRole=u["role"],
+                oldEngineer=u["engineer"],oldName=u["full_name"],expires=time.time()+300))
+            return self.send(tid,label+"\nНадішліть новий ПІБ. Роль залишиться без змін. /cancel — скасувати.")
         if choice=="foreman":
             return self.send(tid,label+"\nПрораб · Оберіть головного інженера.",ikb([
                 [("Саша",f"role:{target}:teamS"),("Олег",f"role:{target}:teamO")],
@@ -1679,7 +1704,16 @@ class BudKontrolBot:
         state=self.db.get_state(tid)
         if not self.admin(tid):return self.menu(tid)
         try:
-            if state and state['flow']=='staff' and state['step']=='add' and not text.startswith('/'):
+            if state and state['flow']=='staff' and state['step']=='rename' and not text.startswith('/') and text!="👤 Моя роль":
+                d=state["data"]
+                if time.time()>d["expires"]:
+                    self.db.clear_state(tid)
+                    raise ValueError("Час вийшов. Відкрийте /user ще раз.")
+                d.update(newName=staff_name(text),nonce=secrets.token_hex(8))
+                self.db.set_state(tid,"staff","confirm",d)
+                return self.send(tid,f"Змінити ПІБ: {esc(d['oldName'])} → {esc(d['newName'])}?",
+                    ikb([[("Підтвердити","confirm:"+d["nonce"]),("Скасувати","cancel")]]))
+            if state and state['flow']=='staff' and state['step']=='add'  and not text.startswith('/'):
                 text="/user add "+text
             if text in ("/admin role","👤 Моя роль"):
                 self.db.clear_state(tid)
@@ -1738,6 +1772,8 @@ class BudKontrolBot:
                 d=state["data"]
                 self.db.clear_state(tid)
                 change_staff(self.db,dict(tg_id=tid,role="administrator",office_admin=True),d,self.primary_tester)
+                if d["newRole"]=="keep":
+                    return self.send(tid,"ПІБ оновлено: "+esc(d["newName"]),ikb([[("Працівники","staff:0")]]))
                 if d["id"]==tid:
                     return self.send(tid,"Ваша робоча роль: "+ROLE_LABELS[d["newRole"]]+". Відкрийте Mini App заново. Повернутися до адміністратора — /admin res.",self.buttons(tid))
                 return self.send(tid,f"Доступ оновлено · {ROLE_LABELS[d['newRole']]}",ikb([[("Працівники","staff:0")]]))

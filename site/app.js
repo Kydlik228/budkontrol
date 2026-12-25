@@ -118,10 +118,10 @@ function teamPage(){
 }
 function staffForm(p){
  if(!p||p.locked||role!=='administrator')return;
- const choices={manager:roles.manager,engineerS:roles.engineerS,engineerO:roles.engineerO,pto:roles.pto,accountant:roles.accountant,foreman:roles.foreman,blocked:'Заблокувати доступ'};
+ const choices={keep:'Залишити поточну роль',manager:roles.manager,engineerS:roles.engineerS,engineerO:roles.engineerO,pto:roles.pto,accountant:roles.accountant,foreman:roles.foreman,blocked:'Заблокувати доступ'};
  const own=p.id===currentUser.tg_id;
  if(own)delete choices.blocked;
- openModal(own?'Моя робоча роль':'Змінити доступ',form('<p><b>'+esc(p.name)+'</b> · '+p.id+'</p><div class="form-field"><label for="staffRole">Нова робоча роль</label><select required name="next" id="staffRole"><option value="">Вибрати дію</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>'+ENGINEERS.map(n=>'<option '+(p.engineer===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><p>'+(own?'Зміниться ваша робоча роль. Повернення до адміністратора через /admin res.':'Після зміни працівнику потрібно знову увійти на сайт.')+'</p>','Застосувати'));
+ openModal(own?'Моя робоча роль':'Змінити доступ',form('<p>Telegram ID '+p.id+' · '+esc(staffRoles[p.role]||'Тестовий кабінет')+'</p>'+field('ПІБ працівника','staffName','text',p.name,'required maxlength="100"')+'<div class="form-field"><label for="staffRole">Робоча роль</label><select required name="next" id="staffRole">'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>'+ENGINEERS.map(n=>'<option '+(p.engineer===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><p>'+(own?'Після зміни ролі відкриється вибраний кабінет. Повернення до адміністратора через /admin res.':'Повторний вхід потрібен лише після зміни ролі чи команди.')+'</p>','Застосувати'));
  $('#staffRole').onchange=()=>{
    const show=$('#staffRole').value==='foreman';
    $('#engineerField').style.display=show?'':'none';
@@ -130,8 +130,11 @@ function staffForm(p){
  attachForm(f=>{
    const v=f.get('next'),engineer=f.get('engineer')||'';
    if(v==='foreman'&&!ENGINEERS.includes(engineer))throw Error('Оберіть головного інженера');
-   if(!choices[v]||!confirm(p.name+' · '+choices[v]+(engineer?' · Головний інженер: '+engineer:'')+'?'))return;
-   send({action:'staff',id:p.id,oldRole:p.role,oldEngineer:p.engineer,newRole:v,engineer})
+   const newName=String(f.get('staffName')||'').trim().replace(/\s+/g,' ');
+   if(!newName)throw Error('Введіть ПІБ працівника.');
+   if(v==='keep'&&newName===p.name)throw Error('Змініть ПІБ або виберіть роль.');
+   if(!choices[v]||!confirm((p.name===newName?p.name:p.name+' → '+newName)+' · '+choices[v]+(engineer?' · Головний інженер: '+engineer:'')+'?'))return;
+   send({action:'staff',id:p.id,oldName:p.name,newName,oldRole:p.role,oldEngineer:p.engineer,newRole:v,engineer})
  })
 }
 function navItems(){return role==='foreman'?['dashboard','registry','reports','closed','help']:['dashboard','registry','closed',...(hasRole('pto')?['queue','reports']:[]),...(hasRole('accountant')?['payments']:[]),'posting','issued','reported','history',...(canManageProjects()?['projects']:[]),...(role==='administrator'?['teams']:[]),...(hasRole('manager')?['backup']:[]),'help']}
@@ -390,7 +393,7 @@ async function send(body,url='/api/action'){
  if(busy)return;busy=true;seq++;
  try{
  const result=await api(url,body);
- if(body.action==='staff'&&body.id===currentUser.tg_id){sessionStorage.removeItem('bkRole');location.reload();return}
+ if(body.action==='staff'&&body.newRole!=='keep'&&body.id===currentUser.tg_id){sessionStorage.removeItem('bkRole');location.reload();return}
  $('#dialog').close();paymentDrafts={};last='';
  try{await refresh(true);notify(result.id?'Заявка №'+result.id+' збережена':'Збережено')}catch{notify('Збережено. Оновіть сторінку.')}
  }catch(e){if($('#dialog').open&&$('#formError'))$('#formError').textContent=e.message;else notify(e.message)}

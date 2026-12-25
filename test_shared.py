@@ -146,6 +146,19 @@ assert d.get_user(8)["role"]=="pto" and d.get_user(8)["active"]
 subprocess.run(['node','test_ui.cjs',base,extra],check=True,env=dict(os.environ,UI_ROLE='administrator'))
 def cb(tid,data):
  b.handle_callback({"id":"cb","from":{"id":tid},"message":{"chat":{"type":"private","id":tid}},"data":data})
+d.upsert_user(99,"","олег","engineerO","Олег")
+oleg=login(99)
+rename=dict(action="staff",id=99,oldRole="engineerO",oldEngineer="Олег",oldName="олег",newRole="keep",newName="Олег Тестовий")
+call("action",rename,tester,"administrator")
+assert d.web_user(oleg)["full_name"]=="Олег Тестовий" and d.get_user(99)["role"]=="engineerO" and d.get_user(99)["engineer"]=="Олег"
+for bad in (rename,dict(rename,oldName="Олег Тестовий",newName="   ")):
+    try:call("action",bad,tester,"administrator")
+    except http.HTTPError as ex:assert ex.code==400
+    else:raise AssertionError("invalid rename")
+cb(7,"role:99:rename")
+command(7,"Тестовий Олег")
+cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+assert d.web_user(oleg)["full_name"]=="Тестовий Олег"
 command(7,"/user add 900 Тестовий")
 assert d.get_user(900)["role"]=="pending"
 cb(7,"role:900:foreman")
