@@ -41,6 +41,9 @@ action(2,rid,'approve',amount=150)
 action(1,rid,'report',amount=100)
 pid=read(rid)['reports'][0]['id']
 action(2,rid,'acceptReport',reportId=pid)
+action(3,rid,'post1c',reportId=pid,reference='   ',expect=400)
+action(3,rid,'post1c',reportId=pid,reference='  Д-125  ')
+assert read(rid)['reports'][0]['posting']['reference']=='Д-125'
 action(3,rid,'pay',amount=50,method='Готівка',date=today)
 assert db.get_request(rid)['paid_kop']==5000
 rid2=call(1,dict(work,clientId='b'))['id']
@@ -57,7 +60,11 @@ for kind in ['car','materials','generator']:
  call(5,path=path,expect=404)
  action(2,rid,'approve',amount=400,expect=400)
  action(2,rid,'approve',amount=500)
- action(3,rid,'post1c',reportId='receipt')
+ action(3,rid,'post1c',reportId='receipt',expect=400)
+ action(3,rid,'post1c',reportId='receipt',reference='',expect=400)
+ assert not read(rid).get('posting')
+ action(3,rid,'post1c',reportId='receipt',reference='нема')
+ assert read(rid)['posting']['reference']=='нема'
  action(3,rid,'post1c',reportId='receipt',expect=409)
  action(3,rid,'pay',amount=500,method='Готівка',date=today)
  assert db.get_request(rid)['outstanding_kop']==0

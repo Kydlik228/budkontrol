@@ -173,7 +173,8 @@ async function operation(env,u,p,uploads){
   const target=r.kind==='receipt'?(r.stage==='approved'&&p.reportId==='receipt'?r:null):r.reports.find(x=>x.id===p.reportId&&x.state==='accepted');
   if(!target)fail(409,'Спочатку ПТО має погодити звіт або відшкодування.');
   if(target.posting)fail(409,'Операцію вже проведено в 1С.');
-  target.posting={date:now(),actor:actorName(u),reference:str(p.reference,120)};
+  if(typeof p.reference!=='string'||!p.reference.trim())fail(400,'Введіть номер документа 1С або «нема».');
+  target.posting={date:now(),actor:actorName(u),reference:str(p.reference,120,true)};
   audit(r,u,'Підтверджено проведення в 1С: '+money(r.kind==='receipt'?r.approved:target.amount)+(target.posting.reference?' · '+target.posting.reference:''));
  }else if(a==='refund'&&u.role==='accountant'&&r.kind!=='receipt'&&r.stage==='approved'){
   const val=amount(p.amount,b.refundAvailable),d=date(p.date);if(d>today())fail(400,'Дата не може бути в майбутньому.');

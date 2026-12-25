@@ -85,6 +85,6 @@ function confirmPosting(r,id){
  if(role!=='accountant')return;
  const p=r.kind==='receipt'&&id==='receipt'?r:r.reports.find(x=>x.id===id);
  if(!p||p.posting||(r.kind==='receipt'?r.stage!=='approved':p.state!=='accepted'))return;
- openModal('Підтвердити проведення в 1С',form('<div class="compact-op"><b>№'+esc(requestNo(r))+' · '+esc(r.project)+'</b><p>'+esc(r.person)+' · '+money(r.kind==='receipt'?r.approved:p.amount)+'</p></div><p>Підтверджуйте лише після фактичного проведення в 1С.</p>'+field('Номер документа 1С (необов’язково)','reference','text','','maxlength="120"'),'Підтвердити проведення'));
- attachForm(f=>perform('/api/operation',requestPayload('post1c',r,{reportId:id,reference:f.get('reference')}),null,'Проведення в 1С підтверджено.'));
+ openModal('Підтвердити проведення в 1С',form('<div class="compact-op"><b>№'+esc(requestNo(r))+' · '+esc(r.project)+'</b><p>'+esc(r.person)+' · '+money(r.kind==='receipt'?r.approved:p.amount)+'</p></div><p>Підтверджуйте лише після фактичного проведення в 1С.</p>'+field('Номер документа 1С *','reference','text','','required maxlength="120" pattern=".*\\S.*" placeholder="Якщо номера немає, введіть «нема»" title="Введіть номер документа 1С або «нема»"'),'Підтвердити проведення'));
+ attachForm(f=>perform('/api/operation',requestPayload('post1c',r,{reportId:id,reference:f.get('reference').trim()}),null,'Проведення в 1С підтверджено.'));
 }
