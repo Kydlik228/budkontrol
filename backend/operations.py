@@ -210,32 +210,18 @@ def notify_request(db, u, p, rid):
     if u.get('tester') or not hasattr(db, 'path') or db.path.name == 'training-shared.sqlite':
         return
     action = p["action"]
-    topics = {
-        "restoreRequest": ("Заявку відновлено з кошика", "pto"),
-        "new": ("Нова заявка", "pto"), "newReceipt": ("Нові чеки", "pto"),
-        "edit": ("Заявку оновлено", "pto"), "editReceipt": ("Чеки оновлено", "pto"),
-        "cancelRequest": ("Заявку відкликано", "pto"), "approve": ("Заявку погоджено", "accountant"),
-        "return": ("Повернуто на доопрацювання", ""), "pay": ("Зареєстровано оплату", ""),
-        "report": ("Новий звіт", "pto"), "acceptReport": ("Звіт погоджено", "accountant"),
-        "rejectReport": ("Звіт повернуто", ""), "refund": ("Зареєстровано повернення", ""),
-        "post1c": ("Проведення в 1С підтверджено", ""), "correct1c": ("Коригування в 1С підтверджено", ""),
-        "editReport": ("Звіт відредаговано", "accountant"), "transferReport": ("Звіт перенесено", "accountant"),
-        "ptoEdit": ("Заявку змінено", "accountant")}
-    label, role = topics[action]
-    if action == "restoreRequest" and db.conn.execute("SELECT stage FROM requests WHERE id=?", (rid,)).fetchone()[0] == "approved":
-        role = "accountant"
-    if action == "cancelRequest" and u["role"] in ("administrator", "pto"):
-        label = "Заявку видалено з робочого реєстру"
-        role = "accountant" if db.conn.execute("SELECT stage FROM requests WHERE id=?", (rid,)).fetchone()[0] == "approved" else ""
-    owner = db.conn.execute("SELECT person_tg_id FROM requests WHERE id=?", (rid,)).fetchone()[0]
-    text = f"БудКонтроль · №{rid}\n{label}"
-    if action == "return":
-        text = f"❗ Заявку №{rid} повернуто на доопрацювання\nКоментар ПТО: {p['note'].strip()}"
+    from backend.notifications import request_messages
+    row = db.conn.execute("SELECT person_tg_id, stage FROM requests WHERE id=?", (rid,)).fetchone()
+    owner, stage = row[0], row[1]
+    first = db.conn.execute("SELECT actor FROM history WHERE request_id=? ORDER BY id LIMIT 1", (rid,)).fetchone()
+    creator = first[0] if first and first[0] else "невідомо"
+    role, office, status = request_messages(rid, action, stage, creator, u)
     if role:
         for tid in db.notify_targets({role}):
-            notice(db, tid, role, text)
+            notice(db, tid, role, office)
     if owner and owner != u["tg_id"]:
-        notice(db, owner, "foreman", text, id=rid, own=True)
+        notice(db, owner, "foreman", status, id=rid, own=True)
+
 
 def transact(db, u, p, is_project=False):
     if u["role"] == "administrator" and (not u.get("office_admin") or u.get("tester")):

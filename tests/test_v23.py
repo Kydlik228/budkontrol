@@ -73,7 +73,7 @@ photo_path=f'file?id={photo_request}&key={key}'
 assert call(1,path=photo_path)==base64.b64decode(raw)
 action(2,photo_request,'return',note='Замініть фото')
 assert call(1,path=photo_path)==base64.b64decode(raw)
-assert any(n['uid']==1 and '❗' in n['text'] and 'Замініть фото' in n['text'] for n in (json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'")))
+assert any(n['uid']==1 and n['text']==f"БудКонтроль · №{photo_request}\n🔴 ❗ Заявку повернуто на доопрацювання" for n in (json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'")))
 edit=dict(work,action='edit',id=photo_request,version=read(photo_request)['version'])
 call(1,dict(edit,removePhotos=['unknown']),expect=400)
 call(1,dict(edit,removePhotos=[key]))
@@ -117,6 +117,14 @@ assert any(n["uid"]==1 and "оплату" in n["text"] for n in notices)
 assert any(n["uid"]==2 and "чеки" in n["text"] for n in notices)
 assert any(n["uid"]==3 and "погоджено" in n["text"] for n in notices)
 assert all(n["uid"]!=5 for n in notices)
+assert all('Tester' not in n['text'] for n in notices if n['uid']==1)
+assert any(n['uid']==2 and 'Повернув на доопрацювання: Tester2' in n['text'] and 'Заявку подав: Tester1' in n['text'] for n in notices)
+assert any('🟡 Звіт очікує погодження' in n['text'] for n in notices)
+assert any('🟢 Звіт погоджено' in n['text'] for n in notices)
+from telegram_bot.delivery import NotificationDelivery
+delivery=NotificationDelivery()
+delivery.db=db
+assert delivery.owns_request(1,rid) and not delivery.owns_request(5,rid)
 import subprocess
 subprocess.run(["node","tests/test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
 settings.OFFICE_ADMINS={"7":"Example"}
@@ -135,6 +143,7 @@ action(3,rid,'cancelRequest',expect=403)
 action(7,rid,'cancelRequest',confirmed=True)
 assert not db.get_request(rid) and read(rid)['payments'][0]['amount']==50
 assert read(rid)['history'][-1]['role']=='Адміністратор'
+assert any('Видалив: ' in row[0] and 'Заявку подав: Tester1' in row[0] for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'"))
 action(1,rid,'restoreRequest',expect=403)
 action(2,rid,'restoreRequest')
 assert db.get_request(rid)['paid_kop']==5000 and len(read(rid)['payments'])==1

@@ -29,6 +29,14 @@ class NotificationDelivery:
                     log.warning("Не вдалося оновити контакт адміністратора")
             self.stop_event.wait(3600)
 
+    def owns_request(self, tid, rid):
+        # Deleted requests are hidden by get_request, but still have an owner.
+        with self.db.lock:
+            row = self.db.conn.execute(
+                "SELECT person_tg_id FROM requests WHERE id=?", (rid,)
+            ).fetchone()
+            return bool(row and row[0] == tid)
+
     def notifications(self):
         while not self.stop_event.wait(3):
             try:
@@ -39,8 +47,7 @@ class NotificationDelivery:
                     tid = n["uid"]
                     u = self.db.get_user(tid)
                     if u and ((u["active"] and u["role"] == n["role"]) or n["role"] == "blocked" and not u["active"]):
-                        req = self.db.get_request(n["id"]) if n.get("own") else None
-                        if not n.get("own") or (req and req["person_tg_id"] == tid):
+                        if not n.get("own") or self.owns_request(tid, n["id"]):
                             try:
                                 self.tg.call("sendMessage", {"chat_id":tid, "text":n["text"], "disable_notification":silent_delivery(), "reply_markup":self.buttons(tid)}, timeout=10)
                             except TelegramError as e:
