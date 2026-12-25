@@ -390,7 +390,7 @@ async function send(body,url='/api/action'){
 }
 $('#login').onsubmit=async e=>{
  e.preventDefault();
- try{token=(await api('/api/login',{code:$('#code').value.trim()})).token;sessionStorage.setItem('bkSession',token);$('#code').value='';await refresh(true)}
+ try{token=(await api('/api/login',{code:$('#code').value.trim()})).token;for(const k of ['bkRole','bkPreviousTest','miniStamp'])sessionStorage.removeItem(k);sessionStorage.setItem('bkSession',token);$('#code').value='';await refresh(true)}
  catch(e){$('#error').textContent=e.message}
 };
 $('#logout').onclick=async()=>{try{await api('/api/logout',{})}finally{
@@ -399,6 +399,16 @@ $('#logout').onclick=async()=>{try{await api('/api/logout',{})}finally{
 function poll(){if(token&&!busy&&!document.hidden)refresh().catch(()=>{$('#sync').textContent='Зв’язок втрачено';$('#error').textContent='Сервер недоступний'})}
 const initData=typeof location==='undefined'?'':new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
 const inMini=!!initData;
+function fillBrowserLogin(){
+ if(typeof location==='undefined'||!location.hash.startsWith('#login='))return false;
+ const code=location.hash.slice(7);
+ history.replaceState(null,'',location.pathname+location.search);
+ if(!/^[a-f0-9]{16}$/.test(code))return false;
+ token=null;
+ $('#code').value=code;
+ $('#login').hidden=false;
+ return true;
+}
 async function startMini(){
  document.body.classList.add('in-mini');
  $('#login').hidden=true;
@@ -411,7 +421,7 @@ async function startMini(){
  }
  await refresh(true);
 }
-if(inMini)startMini().catch(e=>{$('#login').hidden=false;$('#error').textContent=e.message});else poll();
+if(inMini)startMini().catch(e=>{$('#login').hidden=false;$('#error').textContent=e.message});else if(!fillBrowserLogin())poll();
 setInterval(poll,10000);document.addEventListener('visibilitychange',poll);
 
 function requestHeaders(){return {'X-Web-Session':token||'','X-Test-Role':sessionStorage.getItem('bkRole')||''}}

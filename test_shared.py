@@ -79,6 +79,13 @@ b.send=lambda chat,text,reply_markup=None:messages.append((text,reply_markup))
 b.answer_cb=lambda *args:None
 def command(uid,text):
     b.handle_message(dict(chat=dict(type="private",id=uid),**{"from":{"id":uid}},text=text))
+command(1,"/site")
+body,keyboard=messages[-1]
+link=url.urlsplit(keyboard["inline_keyboard"][0][0]["url"])
+assert link.path=="/" and not link.query and link.fragment.startswith("login=")
+otp=link.fragment[6:]
+assert f"<code>{otp}</code>" in body and d.web_user(otp,True)["tg_id"]==1
+assert not d.web_user(otp,True)
 command(6,"/start")
 assert "web_app" in str(messages[-1])
 call("action",dict(action="project",name="Site"),guest,"manager")

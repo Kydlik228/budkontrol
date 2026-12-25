@@ -1594,7 +1594,10 @@ class BudKontrolBot:
     def issue_code(self,tid):
         if not self.db.login_profile(tid):
             return self.home(tid)
-        self.send(tid,"Код для входу в браузері на 5 хвилин. Нікому не передавайте його.\n<code>"+self.db.web_token(tid)+"</code>")
+        code=self.db.web_token(tid)
+        link=urllib.parse.urljoin(APP_URL,"/")+"#login="+code
+        self.send(tid,f"Одноразовий код: <code>{code}</code>\n\nВідкрийте сайт і натисніть «Увійти». Код підставиться автоматично.\n\nДіє 5 хвилин. Не пересилайте код або посилання.",
+                  {"inline_keyboard":[[{"text":"Відкрити сайт БудКонтроль","url":link}]]})
 
     def staff(self,tid,page=0):
         users=self.db.list_users(only_active=False)
