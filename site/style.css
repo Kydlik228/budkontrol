@@ -122,3 +122,19 @@ body.training #registerMode:not([hidden]){background:#fff1f2;color:#991b1b;borde
 @media(max-width:700px){.staff-row{grid-template-columns:1fr;gap:7px}.staff-row .btn{width:100%}}
 
 #role[hidden],#registerMode[hidden],#login[hidden]{display:none!important}.role-wrap{flex-wrap:wrap}#who{font-size:13px}@media(max-width:720px){#who{display:none}header{height:auto;min-height:60px}}
+.full-check{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:600;line-height:1.25;color:#145639;min-height:36px;margin:2px 0 6px}
+.full-check input[type=checkbox]{width:19px;height:19px;flex:none;margin:0;accent-color:#147548}
+.payment-input-cell .full-check{max-width:175px;white-space:normal;text-align:left}
+.inline-pay[hidden],.form-field[hidden]{display:none!important}
+.in-mini{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);min-height:100dvh}
+@media(max-width:600px){
+ .in-mini .main,.in-mini #content,.in-mini .panel{min-width:0;max-width:100%}
+ .in-mini #content{padding:10px 10px max(24px,env(safe-area-inset-bottom))}
+ .in-mini input:not([type=checkbox]),.in-mini select,.in-mini textarea{font-size:16px}
+ .in-mini .btn,.in-mini .full-check,.in-mini .nav-btn{min-height:44px}
+ .in-mini dialog[open]{width:100%;max-width:100vw;max-height:94dvh;margin:auto 0 0;border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+ .in-mini .foreman-create-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .in-mini .shortcut{min-width:0;overflow-wrap:anywhere;padding:12px}
+ .in-mini .role-wrap{min-width:0;gap:4px}
+ .in-mini .crumb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+}

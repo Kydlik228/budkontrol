@@ -16,6 +16,14 @@ def mini():
  p={'user':'{"id":1}','auth_date':str(int(time.time()))}
  k=hmac.digest(b'WebAppData',b'test','sha256')
  p['hash']=hmac.new(k,('\n'.join(f'{a}={p[a]}' for a in sorted(p))).encode(),hashlib.sha256).hexdigest()
+ signed=url.urlencode(p)
+ token=call('mini',dict(initData=signed))['token']
+ assert call('office',t=token)['user']['tg_id']==1
+ try:call('mini',dict(initData=signed+'x'))
+ except http.HTTPError as ex:assert ex.code==401
+ else:raise AssertionError('forged signature')
+ assert http.urlopen(base+'/webapp/').read()==http.urlopen(base+'/').read()
+ assert http.urlopen(base+'/webapp/app.js').read()==http.urlopen(base+'/app.js').read()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
 def call(path,body=None,t='',role=''):
  req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role})
@@ -71,17 +79,15 @@ b.send=lambda chat,text,reply_markup=None:messages.append((text,reply_markup))
 b.answer_cb=lambda *args:None
 def command(uid,text):
     b.handle_message(dict(chat=dict(type="private",id=uid),**{"from":{"id":uid}},text=text))
-command(6,"/test")
-assert "Sandbox" in str(messages[-1])
-b.handle_callback({"id":"cb","from":{"id":6},"message":{"chat":{"type":"private","id":6}},"data":f"training:open:{ti}"})
-assert "Sandbox" in messages[-1][0] and "ТЕСТ" in messages[-1][0]
-command(6,"/test Site | Paint | 123")
-assert "Paint" in messages[-1][0]
+command(6,"/start")
+assert "web_app" in str(messages[-1])
+call("action",dict(action="project",name="Site"),guest,"manager")
+call("operation",dict(action="new",clientId="new",project="Site",executor="Test",due=bot.today_kyiv(),
+ workItems=[dict(title="Paint",quantity=1,unit="шт",price=123)]),guest,"foreman")
 assert call("office",t=tester,role="foreman")["requests"][0]["title"]=="Paint"
-command(5,"/test")
-assert "Paint" in str(messages[-1])
-command(1,"/test")
-assert "відсутній" in messages[-1][0]
+assert not api.get_database().training_db().conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchall()
+command(1,"/user add 900 Someone")
+assert not d.get_user(900)
 assert len(d.list_requests())==3
 with tempfile.TemporaryDirectory() as old:
     root=Path(old)
@@ -128,13 +134,27 @@ assert not d.web_user(eight) and not d.get_user(8)["active"]
 call("action",dict(change,oldRole="blocked",newRole="pto"),tester,"administrator")
 assert d.get_user(8)["role"]=="pto" and d.get_user(8)["active"]
 subprocess.run(['node','test_ui.cjs',base,extra],check=True,env=dict(os.environ,UI_ROLE='administrator'))
-def live_cb(uid):
-    b.handle_callback({"id":"cb","from":{"id":uid},"message":{"chat":{"type":"private","id":uid}},"data":"office:list:0"})
-live_cb(7)
-assert "BotWork" in str(messages[-1]) and "Paint" not in str(messages[-1])
-before=len(messages)
-live_cb(1)
-assert len(messages)==before
+def cb(tid,data):
+ b.handle_callback({"id":"cb","from":{"id":tid},"message":{"chat":{"type":"private","id":tid}},"data":data})
+command(7,"/user add 900 Тестовий")
+assert d.get_user(900)["role"]=="pending"
+cb(7,"role:900:foremanO")
+confirm=messages[-1][1]["inline_keyboard"][0][0]["callback_data"]
+cb(1,confirm)
+assert d.get_user(900)["role"]=="pending"
+cb(7,confirm)
+assert d.get_user(900)["engineer"]=="Олег"
+old=login(900)
+command(7,"/user level 900")
+cb(7,"role:900:pto")
+cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+assert not d.web_user(old) and d.get_user(900)["role"]=="pto"
+command(7,"/user delete 900")
+cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+assert not d.login_profile(900)
+assert d.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchone()
+cb(7,"role:6:blocked")
+assert "Захищений" in messages[-1][0]
 bot.OFFICE_ADMINS={}
 denied(lambda:call("office",t=guest,role="administrator"))
 d.upsert_user(6,"","Tester","pending")

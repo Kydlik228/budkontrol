@@ -1,5 +1,5 @@
 """Adapter for the v23 business rules. Only the server opens the database and files."""
-import base64, hashlib, json, os, secrets, subprocess
+import time, base64, hashlib, json, os, secrets, subprocess
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -120,7 +120,7 @@ def operate(db,u,p,files):
         if not isinstance(p.get("clientId"),str) or not 1<=len(p["clientId"])<=80: raise ValueError("Немає коду операції")
         unique='client:'+uid+':'+str(p['clientId'])
         existing=get(db,unique)
-        if existing:return {"id":existing}
+        if existing:return {"id":existing,"duplicate":True}
     targets=p.get('targets',[])
     if not isinstance(targets,list) or len(targets)>10:raise ValueError("Перевірте розподіл")
     ids=[] if new else [p["id"]]+[a['id'] for a in targets]
@@ -147,6 +147,30 @@ def operate(db,u,p,files):
             with (root(db)/f['key']).open('xb') as stream:stream.write(data)
     return out['result']
 
+def notice(db,uid,role,text,**info):
+    put(db,"notice:"+str(time.time_ns())+":"+secrets.token_hex(5),dict(uid=uid,role=role,text=text,**info))
+
+def notify_request(db,u,p,rid):
+    if u.get("tester") or not hasattr(db,"path") or db.path.name=="training-shared.sqlite": return
+    action=p["action"]
+    topics={
+        "new":("Нова заявка","pto"),"newReceipt":("Нові чеки","pto"),
+        "edit":("Заявку оновлено","pto"),"editReceipt":("Чеки оновлено","pto"),
+        "cancelRequest":("Заявку відкликано","pto"),"approve":("Заявку погоджено","accountant"),
+        "return":("Повернуто на доопрацювання",""),"pay":("Зареєстровано оплату",""),
+        "report":("Новий звіт","pto"),"acceptReport":("Звіт погоджено","accountant"),
+        "rejectReport":("Звіт повернуто",""),"refund":("Зареєстровано повернення",""),
+        "post1c":("Проведення в 1С підтверджено",""),"correct1c":("Коригування в 1С підтверджено",""),
+        "editReport":("Звіт відредаговано","accountant"),"transferReport":("Звіт перенесено","accountant"),
+        "ptoEdit":("Заявку змінено","accountant")}
+    label,role=topics[action]
+    owner=db.conn.execute("SELECT person_tg_id FROM requests WHERE id=?",(rid,)).fetchone()[0]
+    text=f"БудКонтроль · №{rid}\n{label}"
+    if role:
+        for tid in db.notify_targets({role},exclude_id=u["tg_id"]):notice(db,tid,role,text)
+    if owner and owner!=u["tg_id"]:
+        notice(db,owner,"foreman",text,id=rid,own=True)
+
 def transact(db,u,p,is_project=False):
     docs=p.pop('_uploads',[])
     if len(docs)>15 or (docs and p.get('action') not in ('new','newReceipt','edit','editReceipt','report')):raise ValueError("Перевірте файли")
@@ -156,6 +180,7 @@ def transact(db,u,p,is_project=False):
         db._begin()
         try:
             result=project(db,u,p) if is_project else operate(db,u,p,files)
+            if not is_project and not result.get("duplicate"):notify_request(db,u,p,result["id"])
             db._commit()
             return result
         except Exception:

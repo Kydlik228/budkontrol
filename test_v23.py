@@ -71,6 +71,11 @@ for kind in ['car','materials','generator']:
 rid=call(1,dict(work,clientId='cancel'))['id']
 action(1,rid,'cancelRequest')
 assert not db.get_request(rid)
+notices=[json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'").fetchall()]
+assert any(n["uid"]==1 and "оплату" in n["text"] for n in notices)
+assert any(n["uid"]==2 and "чеки" in n["text"] for n in notices)
+assert any(n["uid"]==3 and "погоджено" in n["text"] for n in notices)
+assert all(n["uid"]!=5 for n in notices)
 import subprocess
 subprocess.run(["node","test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
 if os.getenv("UI_CHECK"):

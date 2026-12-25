@@ -85,34 +85,6 @@ def staff_list(db):
     return result
 
 
-def change_staff(db, actor, data):
-    tid = int(data["id"])
-    role = data["newRole"]
-    if actor["role"]!="administrator" or not actor.get("office_admin") or actor.get("tester"):
-        raise ValueError("Недостатньо прав")
-    if tid == actor["tg_id"] or tid in bk_bot.ADMIN_IDS or bk_bot.is_office_admin(tid, TEST_ID):
-        raise ValueError("Цей обліковий запис захищений")
-    if role not in (*TEST_ROLES, "blocked"):
-        raise ValueError("Невідома роль")
-    engineer = data.get("engineer") if role=="foreman" else bk_bot.engineer_for_role(role) or ""
-    if role=="foreman" and engineer not in bk_bot.ENGINEERS:
-        raise ValueError("Виберіть головного інженера")
-    with db.lock:
-        db._begin()
-        try:
-            changed = db.conn.execute(
-                "UPDATE users SET role=?,engineer=?,active=?,requested_role='' WHERE tg_id=? AND role=? AND engineer=?",
-                (role,engineer,int(role!="blocked"),tid,data["oldRole"],data["oldEngineer"]))
-            if changed.rowcount != 1:
-                raise ValueError("Дані змінилися. Оновіть сторінку.")
-            db.conn.execute("DELETE FROM web_access WHERE uid=?", (tid,))
-            db.conn.execute("DELETE FROM user_states WHERE tg_id=?", (tid,))
-            db._commit()
-        except Exception:
-            db._rollback()
-            raise
-
-
 def office_db(user):
     if user.get("tester"):
         return get_database().training_db()
@@ -233,9 +205,11 @@ def verify_telegram_init_data(init_data: str, bot_token: str, max_age: int = INI
     data_check_string = "\n".join(f"{k}={pairs[k]}" for k in sorted(pairs))
     secret_key = hmac.new(b"WebAppData", bot_token.encode("utf-8"), hashlib.sha256).digest()
     expected_hash = hmac.new(secret_key, data_check_string.encode("utf-8"), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected_hash, received_hash):
+    if not received_hash.isascii() or not hmac.compare_digest(expected_hash, received_hash):
         return None
-    auth_date = int(pairs.get("auth_date", "0") or "0")
+    try: auth_date = int(pairs.get("auth_date", "0") or "0")
+    except ValueError:return None
+    if auth_date>time.time()+30:return None
     if max_age > 0 and (time.time() - auth_date) > max_age:
         return None
     user_raw = pairs.get("user")
@@ -461,14 +435,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/webapp" or path.startswith("/webapp/"):
-            sub = path[len("/webapp"):] or "/"
-            target = safe_static_path(WEBAPP_DIR, sub)
-            if target:
-                self.send_file(target)
-                return
-            self.send_json(404, {"error": "WebApp file not found"})
-            return
-
+            path=path[len("/webapp"):] or "/"
         target = safe_static_path(SITE_DIR, path)
         if target:
             self.send_file(target)
@@ -489,13 +456,22 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             except v23.Rejected as e:return self.send_json(e.status,{"error":str(e)})
             except (ValueError,KeyError,AttributeError,TypeError,OverflowError) as e:
                 return self.send_json(400,{"error":str(e)[:180]})
-        if parsed.path in ("/api/login","/api/action","/api/logout"):
+        if parsed.path in ("/api/login","/api/action","/api/logout","/api/mini"):
             try:
                 n=int(self.headers.get("Content-Length",0))
                 if not 0<n<65536: raise ValueError("Невірний розмір")
                 b=json.loads(self.rfile.read(n))
                 if not isinstance(b,dict): raise ValueError("Невірні дані")
                 db=get_database()
+                if parsed.path=="/api/mini":
+                    data=b.get("initData")
+                    profile=verify_telegram_init_data(data,BOT_TOKEN,300) if isinstance(data,str) else None
+                    if not isinstance(profile,dict) or type(profile.get("id")) is not int:
+                        return self.send_json(401,{"error":"Відкрийте застосунок знову через меню Telegram."})
+                    uid=profile["id"]
+                    if not db.login_profile(uid):
+                        return self.send_json(403,{"error":"Запросіть доступ через /start у боті."})
+                    return self.send_json(200,{"token":db.web_token(uid,"session")})
                 if parsed.path=="/api/login":
                     u=db.web_user(str(b.get("code","")),True)
                     if not u: return self.send_json(401,{"error":"Код недійсний або вже використаний."})
@@ -510,7 +486,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                     role=u["role"]
                     i=int(b.get("id",0))
                     note=str(b.get("note",""))
-                    if a=="staff" and role=="administrator" and u.get("office_admin"): change_staff(db,u,b)
+                    if a=="staff" and role=="administrator" and u.get("office_admin"): bk_bot.change_staff(db,u,b,TEST_ID)
                     elif a=="project" and role in ("manager","pto","engineerS","engineerO"): v23.transact(db,u,dict(b,engineer=b.get("engineer","Обидва")),True)
                     elif a=="approve" and role=="pto": db.approve_request(i,u,to_kop(b["amount"]),note)
                     elif a=="return" and role=="pto": db.return_request(i,u,note)

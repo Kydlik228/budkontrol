@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),els={};
-global.document={querySelectorAll(){return []},querySelector(q){return els[q]??={classList:{toggle(){},remove(){},add(){}},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true},style:{},addEventListener(){},dataset:{}}},body:{classList:{toggle(){},remove(){},add(){}},dataset:{}},addEventListener(){}}
+global.handlers={};global.document={querySelectorAll(){return []},querySelector(q){return els[q]??={classList:{toggle(){},remove(){},add(){}},querySelectorAll(){return []},close(){this.open=false},showModal(){this.open=true},style:{},addEventListener(){},dataset:{}}},body:{classList:{toggle(){},remove(){},add(){}},dataset:{}},addEventListener(k,f){handlers[k]=f}}
 global.sessionStorage={getItem(k){return k==='bkRole'?process.env.UI_ROLE:null}}
 const orig=fetch;global.fetch=(url,opt)=>orig(process.argv[2]+url,opt)
 vm.runInThisContext(fs.readFileSync('site/receipts.js','utf8')+'\n'+fs.readFileSync('site/app.js','utf8')+fs.readFileSync('site/backup.js','utf8')+`
@@ -11,6 +11,26 @@ vm.runInThisContext(fs.readFileSync('site/receipts.js','utf8')+'\n'+fs.readFileS
  if(role==='foreman'){
    requestForm();if(!$('#modal').innerHTML.includes('price15'))throw Error('15 works')
    receiptForm(null,'car');if(!$('#modal').innerHTML.includes('receiptRows'))throw Error('receipt gallery')
+ }
+ if(role==='accountant'){
+   const r=requests.find(x=>x.stage==='approved'&&paid(x)>0&&due(x)>0);
+   if(!r)throw Error('missing partial payment')
+   if(!paymentRows([r]).includes('Сплатити всю суму'))throw Error('payment checkbox')
+   const input=$('#pay-'+r.id);input.value='1';
+   handlers.change({target:{checked:true,dataset:{full:String(r.id)}}});
+   if(!input.hidden||!input.disabled)throw Error('payment input visible');
+   const original=perform;let amount;
+   perform=async(path,p)=>{amount=p.amount};
+   await saveInlinePayment(r);
+   if(amount!==due(r)||amount===r.amount)throw Error('wrong remainder')
+   handlers.change({target:{checked:false,dataset:{full:String(r.id)}}});
+   if(input.hidden||input.disabled)throw Error('payment input unavailable');
+   await saveInlinePayment(r); if(amount!==1)throw Error('partial payment')
+   perform=original;actForm('pay',r);
+   if(!$('#modal').innerHTML.includes('Сплатити всю суму'))throw Error('modal checkbox');
+   const field={};$('#f-amount').closest=()=>field;
+   handlers.change({target:{checked:true,dataset:{full:'modal'}}});
+   if(!field.hidden||!$('#f-amount').disabled)throw Error('modal amount visible');
  }
  if(role==='manager')createXlsx(backupSheets(snapshot()));
  console.log(role,requests.length)
