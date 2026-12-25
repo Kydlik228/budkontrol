@@ -10,7 +10,9 @@ ENV PYTHONUNBUFFERED=1 \
     WEB_HOST=0.0.0.0 \
     WEB_PORT=8080
 
-COPY bot.py api_server.py run_all.py ./
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY bot.py api_server.py run_all.py storage.py schema.sql ./
 COPY site ./site
 COPY webapp ./webapp
 

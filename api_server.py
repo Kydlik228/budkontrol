@@ -283,13 +283,13 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(parsed.query)
 
         if path == "/api/health":
-            self.send_json(200, {
-                "ok": True,
-                "db_path": str(DB_PATH),
-                "db_exists": DB_PATH.exists(),
-                "bot_token_configured": bool(BOT_TOKEN and "ВСТАВТЕ_" not in BOT_TOKEN),
-                "dev_mode": DEV_MODE,
-            })
+            db=get_database()
+            try:
+                with db.lock:
+                    db.conn.execute("SELECT 1 FROM requests LIMIT 1").fetchone()
+                self.send_json(200, {"ok":True,"database":getattr(db.conn,"engine","sqlite")})
+            except Exception:
+                self.send_json(503, {"ok":False})
             return
 
         if path == "/api/office":
@@ -510,7 +510,7 @@ def main() -> None:
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
     print(f"[WEB] Site (v9): /  |  Mini App: /webapp  |  API: /api/requests  |  Snapshot: /api/backup/snapshot", flush=True)
-    print(f"[WEB] DB: {DB_PATH}  |  DEV_MODE={DEV_MODE}", flush=True)
+    print("Storage web:",getattr(get_database().conn,"engine","sqlite"),flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

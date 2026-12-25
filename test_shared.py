@@ -3,6 +3,8 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 tmp=tempfile.TemporaryDirectory()
 os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',DEV_MODE='0',SEED_DEMO_IF_EMPTY='0',SITE_DIR=str(Path('site').resolve()))
+os.environ["BK_STORAGE"]="sqlite"
+os.environ.pop("DATABASE_URL",None)
 import bot,api_server as api
 d=bot.Database(bot.DB_PATH)
 for i,r in enumerate(['foreman','manager','pto','accountant','foreman'],1):d.upsert_user(i,'','Test'+str(i),r,'Саша')

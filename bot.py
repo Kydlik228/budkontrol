@@ -408,7 +408,7 @@ def parse_work_lines(text: str) -> list[dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# База даних SQLite
+# Спільне сховище даних
 # ---------------------------------------------------------------------------
 
 class Database:
@@ -418,14 +418,9 @@ class Database:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(path), check_same_thread=False, timeout=30, isolation_level=None)
-        self.conn.row_factory = sqlite3.Row
-        with self.lock:
-            self.conn.execute("PRAGMA journal_mode=WAL;")
-            self.conn.execute("PRAGMA foreign_keys=ON;")
-            self.conn.execute("PRAGMA busy_timeout=5000;")
-            self._init_schema()
-            self.conn.execute("CREATE TABLE IF NOT EXISTS web_access (digest TEXT PRIMARY KEY, uid INTEGER, kind TEXT, expires INTEGER)")
+        from storage import open_database
+        self.conn = open_database(path)
+        self._init_schema()
 
     def web_token(self, uid, kind="code"):
         with self.lock:
@@ -445,152 +440,29 @@ class Database:
 
 
     def _init_schema(self) -> None:
-        self.conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS meta (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS users (
-                tg_id INTEGER PRIMARY KEY,
-                username TEXT NOT NULL DEFAULT '',
-                full_name TEXT NOT NULL,
-                role TEXT NOT NULL,
-                engineer TEXT NOT NULL DEFAULT '',
-                requested_role TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                active INTEGER NOT NULL DEFAULT 1
-            );
-
-            CREATE TABLE IF NOT EXISTS projects (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                added_by TEXT NOT NULL DEFAULT '',
-                created_at TEXT
-            );
-
-            CREATE TABLE IF NOT EXISTS requests (
-                id INTEGER PRIMARY KEY,
-                project TEXT NOT NULL,
-                person_tg_id INTEGER,
-                person TEXT NOT NULL,
-                engineer TEXT NOT NULL DEFAULT '',
-                executor TEXT NOT NULL DEFAULT '',
-                title TEXT NOT NULL,
-                category TEXT NOT NULL DEFAULT 'Роботи',
-                unit TEXT NOT NULL DEFAULT '',
-                quantity REAL,
-                amount_kop INTEGER NOT NULL,
-                approved_kop INTEGER NOT NULL DEFAULT 0,
-                stage TEXT NOT NULL CHECK(stage IN ('new', 'returned', 'approved')),
-                created_at TEXT NOT NULL,
-                due_date TEXT NOT NULL,
-                review_at TEXT,
-                note TEXT NOT NULL DEFAULT '',
-                description TEXT NOT NULL DEFAULT ''
-            );
-
-            CREATE TABLE IF NOT EXISTS work_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                pos INTEGER NOT NULL,
-                title TEXT NOT NULL,
-                unit TEXT NOT NULL,
-                quantity REAL NOT NULL,
-                price_kop INTEGER
-            );
-
-            CREATE TABLE IF NOT EXISTS payments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                amount_kop INTEGER NOT NULL,
-                pay_date TEXT NOT NULL,
-                method TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS reports (
-                id TEXT PRIMARY KEY,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                amount_kop INTEGER NOT NULL,
-                date TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT '',
-                state TEXT NOT NULL CHECK(state IN ('pending', 'accepted', 'rejected')),
-                review_at TEXT,
-                comment TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL DEFAULT ''
-            );
-
-            CREATE TABLE IF NOT EXISTS refunds (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                amount_kop INTEGER NOT NULL,
-                date TEXT NOT NULL,
-                note TEXT NOT NULL DEFAULT '',
-                created_by TEXT NOT NULL DEFAULT ''
-            );
-
-            CREATE TABLE IF NOT EXISTS attachments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                report_id TEXT,
-                tg_file_id TEXT NOT NULL DEFAULT '',
-                kind TEXT NOT NULL CHECK(kind IN ('photo', 'document')),
-                orig_name TEXT NOT NULL,
-                local_path TEXT NOT NULL DEFAULT '',
-                mime_type TEXT NOT NULL DEFAULT '',
-                size_bytes INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                request_id INTEGER NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-                date TEXT NOT NULL,
-                actor TEXT NOT NULL,
-                role TEXT NOT NULL,
-                action TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS user_states (
-                tg_id INTEGER PRIMARY KEY,
-                flow TEXT NOT NULL,
-                step TEXT NOT NULL,
-                data_json TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-
-            CREATE INDEX IF NOT EXISTS idx_req_stage ON requests(stage);
-            CREATE INDEX IF NOT EXISTS idx_req_person ON requests(person_tg_id);
-            CREATE INDEX IF NOT EXISTS idx_rep_req ON reports(request_id, state);
-            CREATE INDEX IF NOT EXISTS idx_pay_req ON payments(request_id);
-            CREATE INDEX IF NOT EXISTS idx_ref_req ON refunds(request_id);
-            CREATE INDEX IF NOT EXISTS idx_att_rep ON attachments(report_id);
-            """
-        )
         cur = self.conn.execute("SELECT COUNT(*) FROM projects")
         if cur.fetchone()[0] == 0:
             for name in DEFAULT_PROJECTS:
                 self.conn.execute(
-                    "INSERT OR IGNORE INTO projects(name, added_by, created_at) VALUES(?, ?, ?)",
+                    "INSERT INTO projects(name, added_by, created_at) VALUES(?, ?, ?) ON CONFLICT DO NOTHING",
                     (name, "Стартові об’єкти", None),
                 )
         self.conn.execute(
-            "INSERT OR IGNORE INTO meta(key, value) VALUES('next_request_id', '1047')"
+            "INSERT INTO meta(key, value) VALUES('next_request_id', '1047') ON CONFLICT DO NOTHING"
         )
 
     def _begin(self) -> None:
-        self.conn.execute("BEGIN IMMEDIATE")
+        if hasattr(self.conn, "begin_write"):
+            self.conn.begin_write()
+        else:
+            self.conn.execute("BEGIN IMMEDIATE")
 
     def _commit(self) -> None:
         self.conn.execute("COMMIT")
 
     def _rollback(self) -> None:
         try:
-            self.conn.execute("ROLLBACK")
+            self.conn.rollback()
         except sqlite3.Error:
             pass
 
@@ -716,10 +588,10 @@ class Database:
                     raise ValueError("Об’єкт з такою назвою вже існує.")
             now = now_utc_iso()
             cur = self.conn.execute(
-                "INSERT INTO projects(name, added_by, created_at) VALUES(?, ?, ?)",
+                "INSERT INTO projects(name, added_by, created_at) VALUES(?, ?, ?) RETURNING id",
                 (clean, added_by, now),
             )
-            return dict(self.conn.execute("SELECT * FROM projects WHERE id=?", (cur.lastrowid,)).fetchone())
+            return dict(self.conn.execute("SELECT * FROM projects WHERE id=?", (cur.fetchone()[0],)).fetchone())
 
     # -- Заявки та фінансовий баланс ----------------------------------------
 
@@ -729,7 +601,7 @@ class Database:
         meta_next = int(row_meta["value"]) if row_meta else 1047
         req_id = max(meta_next, int(row_max) + 1)
         self.conn.execute(
-            "INSERT OR REPLACE INTO meta(key, value) VALUES('next_request_id', ?)",
+            "INSERT INTO meta(key, value) VALUES('next_request_id', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (str(req_id + 1),),
         )
         return req_id
@@ -1287,6 +1159,7 @@ class Database:
         os.replace(tmp_json, json_path)
 
         tmp_db = db_bak_path.with_suffix(".db.tmp")
+        tmp_db.unlink(missing_ok=True)
         with self.lock:
             dest = sqlite3.connect(str(tmp_db))
             try:
@@ -1952,7 +1825,7 @@ class BudKontrolBot:
         )
         managers = self.db.notify_targets({"manager"})
         if not managers:
-            log.warning("Отримано запит доступу від %s (%s), але ще немає жодного керівника. Код /admin: %s", name, tid, self.admin_pin)
+            log.warning("Запит доступу до призначення керівника")
             return
         card = (
             f"🔔 <b>Новий запит на доступ</b>\n"
@@ -3402,7 +3275,7 @@ class BudKontrolBot:
     def run(self) -> None:
         me = self.tg.call("getMe", timeout=20)
         log.info("Бот запущено: @%s (%s)", me.get("username"), me.get("first_name"))
-        log.info("База даних: %s", self.db.path)
+        log.info("Storage bot: %s", getattr(self.db.conn, "engine", "sqlite"))
         log.info("Папка фото/документів: %s", UPLOADS_DIR)
         if not self.db.has_manager() and not ADMIN_IDS:
             log.info("==============================================================")

@@ -41,6 +41,11 @@ signal.signal(signal.SIGTERM, shutdown)
 signal.signal(signal.SIGINT, shutdown)
 
 env = os.environ.copy()
+if env.get("DATABASE_URL") or env.get("BK_STORAGE")=="postgres":
+    from storage import prepare
+    from bot import DB_PATH
+    prepare(DB_PATH)
+
 procs.append(subprocess.Popen([sys.executable, "api_server.py"], cwd=str(BASE_DIR), env=env))
 
 token = env.get("BOT_TOKEN", "").strip()
