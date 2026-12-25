@@ -180,6 +180,18 @@ assert not d.login_profile(900)
 assert d.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchone()
 cb(7,"role:6:blocked")
 assert "Захищений" in messages[-1][0]
+bot.TEMP_ADMIN_ID="902"
+bot.TEMP_ADMIN_END=int(time.time())+600
+d.upsert_user(902,"","Test Temp","pending")
+temp=login(902)
+assert b.admin(902) and call("office",t=temp)["user"]["role"]=="administrator"
+command(902,"/admin res")
+assert "Недостатньо" in messages[-1][0]
+assert d.get_user(902)["role"]=="pending"
+bot.TEMP_ADMIN_END=int(time.time())-1
+assert not b.admin(902) and not d.web_user(temp)
+assert not bot.is_office_admin(902,"5")
+bot.TEMP_ADMIN_ID=""
 command(5,"/admin role")
 assert "role:5:foreman" in str(messages[-1]) and "role:5:blocked" not in str(messages[-1])
 cb(5,"role:5:accountant")

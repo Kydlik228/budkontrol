@@ -77,7 +77,7 @@ def staff_list(db,viewer=None):
         tid = row["tg_id"]
         admin = bk_bot.is_office_admin(tid, TEST_ID)
         result.append(dict(id=tid, name=row["full_name"], role=row["role"], engineer=row["engineer"],
-                           requested=row["requested_role"], admin=admin, locked=tid!=viewer and (admin or tid in bk_bot.ADMIN_IDS)))
+                           requested=row["requested_role"], admin=admin, locked=bk_bot.temporary_admin(tid) or (tid!=viewer and (admin or tid in bk_bot.ADMIN_IDS))))
     seen = {str(person["id"]) for person in result}
     for key,name in bk_bot.OFFICE_ADMINS.items():
         uid = TEST_ID if key=="primary" else key
@@ -310,6 +310,8 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             if u and (admin or str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
                 requested = self.headers.get("X-Test-Role")
                 u = dict(u, can_test=True, office_admin=admin, work_role=u.get("role"))
+                if admin and not requested and bk_bot.temporary_admin(u["tg_id"]):
+                    requested="administrator"
                 if admin and not requested:
                     with database.lock:
                         if v23.get(database,"admin_home:"+str(u["tg_id"]),False):requested="administrator"
@@ -660,6 +662,9 @@ def main() -> None:
     if TEST_ID or bk_bot.TRAINING_ACCOUNTS:
         get_database().training_db()
     admins = [p for p in staff_list(get_database()) if p["admin"]]
+    if bk_bot.TEMP_ADMIN_ID.isdigit():
+        uid=int(bk_bot.TEMP_ADMIN_ID)
+        print("Temporary admin active:",bool(bk_bot.temporary_admin(uid) and get_database().login_profile(uid)),flush=True)
     print("Office admin profiles:", len(admins), "blocked:", sum(p["role"]=="blocked" for p in admins),flush=True)
     print("Additional training profiles:", len(bk_bot.TRAINING_ACCOUNTS), flush=True)
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)

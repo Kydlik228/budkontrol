@@ -404,9 +404,16 @@ def parse_work_lines(text: str) -> list[dict[str, Any]]:
 OFFICE_ADMINS = json.loads(os.getenv("BK_OFFICE_ADMINS") or "{}")
 
 
+TEMP_ADMIN_ID=os.getenv("BK_TEMP_ADMIN_ID","").strip()
+TEMP_ADMIN_END=int(os.getenv("BK_TEMP_ADMIN_END","0") or "0")
+
+def temporary_admin(tid):
+    return TEMP_ADMIN_ID.isdigit() and str(tid)==TEMP_ADMIN_ID and time.time()<TEMP_ADMIN_END
+
+
 def is_office_admin(tid, primary):
     uid = str(tid)
-    return uid in OFFICE_ADMINS or (uid == primary and "primary" in OFFICE_ADMINS)
+    return temporary_admin(tid) or uid in OFFICE_ADMINS or (uid == primary and "primary" in OFFICE_ADMINS)
 
 
 def resolve_tester(db):
@@ -502,7 +509,9 @@ class Database:
         with self.lock:
             value = secrets.token_hex(8 if kind=="code" else 32)
             self.conn.execute("DELETE FROM web_access WHERE expires<=? OR (uid=? AND kind='code')",(time.time(),uid))
-            self.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)",(web_digest(value),uid,kind,time.time()+(300 if kind=="code" else 28800)))
+            until=time.time()+(300 if kind=="code" else 28800)
+            if temporary_admin(uid):until=min(until,TEMP_ADMIN_END)
+            self.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)",(web_digest(value),uid,kind,until))
             return value
 
     def web_user(self, token, exchange=False):
@@ -516,6 +525,8 @@ class Database:
     def login_profile(self,tid):
         user=self.get_user(tid)
         uid = str(tid)
+        if temporary_admin(tid) and user and user["active"] and user["role"]=="pending":
+            return dict(user,training_only=True)
         if (uid in TRAINING_ACCOUNTS or uid in OFFICE_ADMINS) and (not user or (user["active"] and user["role"]=="pending")):
             return dict(tg_id=tid, full_name=OFFICE_ADMINS.get(uid) or TRAINING_ACCOUNTS[uid], training_only=True)
         return user if user and user["active"] and user["role"] in ROLE_LABELS and user["role"] not in ("pending","blocked") else None
@@ -1447,6 +1458,8 @@ def change_staff(db, actor, data, primary):
     role = data["newRole"]
     if actor["role"]!="administrator" or not actor.get("office_admin") or actor.get("tester"):
         raise ValueError("Недостатньо прав")
+    if str(actor["tg_id"])==TEMP_ADMIN_ID and (not temporary_admin(actor["tg_id"]) or tid==actor["tg_id"]):
+        raise ValueError("Тимчасовий доступ не дозволяє змінювати власну роль.")
     own = tid==actor["tg_id"] and is_office_admin(tid,primary)
     if (own and role=="blocked") or (not own and (tid==actor["tg_id"] or tid in ADMIN_IDS or is_office_admin(tid,primary))):
         raise ValueError("Цей обліковий запис захищений")
@@ -1517,6 +1530,7 @@ class BudKontrolBot:
         self.db.clear_state(tid)
         if self.tg:
             kb=rkb([["👥 Працівники та ролі","＋ Додати працівника"],["👤 Моя роль","🛡 Відновити адміна"],["🔑 Код для браузера"]]) if self.admin(tid) else {"remove_keyboard":True}
+            if temporary_admin(tid) and self.admin(tid):kb=rkb([["👥 Працівники та ролі","＋ Додати працівника"],["🔑 Код для браузера"]])
             self.send(tid,"Меню БудКонтролю",kb)
         return self.home(tid)
 
@@ -1587,7 +1601,7 @@ class BudKontrolBot:
             x for x in (tg_user.get("first_name") or "", tg_user.get("last_name") or "") if x
         ).strip() or username or str(tid)
         existing = self.db.get_user(tid)
-        if self.protected_key(tid):return existing
+        if self.protected_key(tid) or temporary_admin(tid):return existing
         if tid in ADMIN_IDS:
             if not existing or existing["role"] != "manager" or not existing["active"]:
                 return self.db.upsert_user(tid, username, existing["full_name"] if existing else fallback_name, "manager", active=1)
@@ -1595,6 +1609,7 @@ class BudKontrolBot:
 
     def admin(self, tid):
         u=self.db.get_user(tid)
+        if temporary_admin(tid):return bool(u and u["active"] and u["role"]!="blocked")
         return is_office_admin(tid,self.primary_tester) and (not u or (u["active"] and u["role"]!="blocked"))
 
     def buttons(self,tid):
@@ -1639,6 +1654,7 @@ class BudKontrolBot:
 
     def person(self,tid,target,choice=None):
         if not self.admin(tid) or not 0<target<2**53:raise ValueError("Недоступно")
+        if target==tid and temporary_admin(tid):raise ValueError("Тимчасовий доступ не дозволяє змінювати власну роль.")
         if target!=tid and (target in ADMIN_IDS or is_office_admin(target,self.primary_tester)):
             raise ValueError("Захищений профіль адміністратора.")
         u=self.db.get_user(target)
