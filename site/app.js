@@ -134,7 +134,7 @@ function staffForm(p){
 }
 function navItems(){return role==='foreman'?['dashboard','registry','reports','closed','help']:['dashboard','registry','closed',...(hasRole('pto')?['queue','reports']:[]),...(hasRole('accountant')?['payments']:[]),'posting','issued','reported','history',...(canManageProjects()?['projects']:[]),...(role==='administrator'?['teams']:[]),...(hasRole('manager')?['backup']:[]),'help']}
 function renderNav(){const counts={closed:scoped().filter(r=>status(r)==='closed').length,posting:scoped().flatMap(postingEntries).filter(p=>!p.posting).length+scoped().flatMap(r=>r.corrections||[]).filter(c=>!c.posting).length,queue:scoped().filter(r=>r.stage==='new').length,payments:scoped().filter(r=>r.stage==='approved'&&due(r)>0).length,reports:scoped().filter(r=>hasRole('pto')?pending(r)>0:hasRole('accountant')?refundable(r)>0:role==='foreman'?(role!=='foreman'||r.own)&&available(r)>0:outstanding(r)>0).length};$('#nav').innerHTML=navItems().map(v=>'<button class="nav-btn '+(view===v?'active':'')+'" data-view="'+v+'"><svg viewBox="0 0 24 24">'+icons[v]+'</svg>'+ (role==='foreman'&&v==='registry'?''+(training?'Спільні тестові заявки':'Мої заявки')+'':role==='foreman'&&v==='reports'?'Відзвітуватися':role==='foreman'&&v==='dashboard'?'Головна':headings[v])+(counts[v]?' <span class="count">'+counts[v]+'</span>':'')+'</button>').join('');
-$('#crumb').textContent=role==='foreman'?'Кабінет прораба':headings[view];$('#role').value=$('#role').dataset.mode==='work'?'':role;$('#avatar').textContent=roles[role][0];document.body.dataset.role=role;const person=$('#foremanAccount');if(person){person.hidden=true;person.disabled=true;person.innerHTML=employees().map(n=>'<option '+(n===people.foreman?'selected':'')+'>'+esc(n)+'</option>').join('')}}
+$('#crumb').textContent=role==='foreman'?'Кабінет прораба':headings[view];$('#avatar').textContent=roles[role][0];document.body.dataset.role=role;const person=$('#foremanAccount');if(person){person.hidden=true;person.disabled=true;person.innerHTML=employees().map(n=>'<option '+(n===people.foreman?'selected':'')+'>'+esc(n)+'</option>').join('')}}
 const stat=(label,value,small,icon,warn=false)=>'<div class="stat '+(warn?'warn':'')+'"><div class="stat-label">'+label+'<span class="stat-icon">'+icon+'</span></div><div class="stat-value">'+value+'</div><small>'+small+'</small></div>';
 const heading=(title,desc,btn='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+btn+'</div>';
 const newBtn=()=>role==='foreman'&&view!=='closed'?'<button class="btn primary" data-act="newWorks">＋ Заявка на роботи</button>':'';
@@ -331,32 +331,36 @@ async function refresh(force=false){
  }).join('')||'Немає доступних адміністраторів.')+'</div>');
  currentUser=x.user;members=x.members||[];staff=x.staff||[];requests=x.requests;directory=x.directory;projectCatalog=x.projects;projects=x.projects.map(p=>p.name);
 
- const picker=$('#role');
- picker.hidden=picker.disabled=!x.user.can_test;
-  const live=role==='administrator';
- picker.dataset.mode=x.user.tester||live?'selected':'work';
- const mode=$('#registerMode'),toggle=$('#switchRegister');
- mode.hidden=!x.user.office_admin;
- mode.dataset.live=String(live);
- $('#modeInfo').textContent=live?'Адміністратор · Робочі дані':training?'Тестові заявки':hasRole('pto')?'ПТО':'Робочий кабінет';
- toggle.textContent=live?'До тестових заявок':'Робочі заявки';
- toggle.onclick=()=>{
-   picker.value=live?(sessionStorage.getItem('bkPreviousTest')||'foreman'):'administrator';
-   picker.onchange();
- };
- const workLabel=x.user.office_admin&&!training&&role==='pto'?'ПТО':(x.user.work_role==='pto'?'ПТО':'Робочий кабінет');
- if(x.user.can_test){
-   picker.innerHTML=(x.user.training_only?'':'<option value="">'+workLabel+'</option>')+Object.entries(roles).filter(([v])=>v!=='administrator'||x.user.office_admin).map(([v,n])=>'<option value="'+v+'">'+(v==='administrator'?'':'Тест · ')+n+'</option>').join('');
+ const picker=$('#role'),testPicker=$('#testRole'),admin=x.user.office_admin;
+ const workKey='bkWork:'+x.user.tg_id;
+ const work=admin?(role==='administrator'?'administrator':role==='pto'&&!training?'officePto':''):'';
+ const previous=admin?(sessionStorage.getItem(workKey)==='officePto'?'officePto':'administrator'):'';
+ picker.hidden=picker.disabled=!admin;
+ testPicker.hidden=testPicker.disabled=!x.user.can_test;
+ picker.innerHTML=admin?'<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option>':'';
+ testPicker.innerHTML=x.user.can_test?'<option value=""'+(!admin&&x.user.training_only?' disabled':'')+'>'+(training?'Вийти з тесту':'Тестова роль')+'</option>'+Object.entries(roles).filter(([v])=>v!=='administrator').map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join(''):'';
+ function resetMenus(){
+   picker.value=training?previous:work;
+   testPicker.value=training?role:'';
  }
- picker.onchange=()=>{
-   if(busy){picker.value=role;return}
-   if((fullPayments.size||[...document.querySelectorAll('[data-pay]')].some(el=>el.value))&&!confirm('Незбережені суми буде втрачено. Змінити роль?')){picker.value=role;return}
+ resetMenus();
+ function switchMode(next){
+   if(busy||((fullPayments.size||[...document.querySelectorAll('[data-pay]')].some(el=>el.value))&&!confirm('Незбережені суми буде втрачено. Змінити роль?'))){resetMenus();return}
    if(training)sessionStorage.setItem('bkPreviousTest',role);
-   sessionStorage.setItem('bkRole',picker.value);location.reload();
- };
+   if(admin)sessionStorage.setItem(workKey,['officePto','administrator'].includes(next)?next:work||previous);
+   sessionStorage.setItem('bkRole',next);location.reload();
+ }
+ picker.onchange=()=>switchMode(picker.value);
+ testPicker.onchange=()=>switchMode(testPicker.value||previous);
+ const mode=$('#registerMode'),toggle=$('#switchRegister');
+ mode.hidden=!admin;
+ mode.dataset.live=String(!training);
+ $('#modeInfo').textContent=training?'Тестові заявки':roles[role]+' · Робочі дані';
+ toggle.textContent=training?'Повернутися до роботи':'До тестових заявок';
+ toggle.onclick=()=>switchMode(training?previous:sessionStorage.getItem('bkPreviousTest')||'foreman');
  $('#who').textContent=(x.user.tester?'🟥 ТЕСТ · ':'')+x.user.name+' · '+roles[role];
  render();last=key;
- if(x.user.can_test&&!x.user.tester&&!live)picker.value='';
+
  $('#login').hidden=true;$('.shell').style.display='';
  }
  $('#sync').textContent='Оновлено '+new Date().toLocaleTimeString('uk-UA')

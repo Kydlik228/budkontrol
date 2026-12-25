@@ -114,6 +114,8 @@ denied(lambda: call("office",t=guest,role="administrator"))
 bot.OFFICE_ADMINS={"primary":"Primary","6":"Tester","7":"Extra"}
 extra=login(7)
 for session in (tester,guest,extra):
+    office=call("office",t=session,role="officePto")["user"]
+    assert office["role"]=="pto" and not office["tester"]
     live=call("office",t=session,role="administrator")
     assert live["user"]["office_admin"] and live["user"]["role"]=="administrator"
     assert {r["title"] for r in live["requests"]}=={"BotWork","MiniWork","SiteWork"}
@@ -121,6 +123,7 @@ for session in (tester,guest,extra):
     denied(lambda:call("requests",dict(object_name="A",items="B",amount=1),session,"administrator"))
     assert {r["title"] for r in call("office",t=session,role="pto")["requests"]}=={"Paint","Sandbox"}
 denied(lambda:call("office",t=f,role="administrator"))
+denied(lambda:call("office",t=f,role="officePto"))
 assert len([p for p in live["staff"] if p["admin"]])==3
 assert "staff" not in call("office",t=guest,role="manager")
 d.upsert_user(8,"","Eight","pending")

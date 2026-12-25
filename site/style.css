@@ -111,7 +111,7 @@ body.training :is(.foreman-request,.approval-card,.mobile-card,.posting-card,.re
  background-image:var(--test-stripes)!important;
 }
 body.training :is(.foreman-request,.approval-card,.mobile-card,.posting-card,.report-pick,.history-item){border-left:3px solid #dc2626}
-body.training #role{color:#991b1b;border:1px solid #dc2626!important;background:#fff1f2!important}
+body.training #testRole{color:#991b1b;border:1px solid #dc2626!important;background:#fff1f2!important}
 .test-tag{display:inline-block;padding:3px 6px;border-radius:5px;background:#b91c1c;color:white;font:700 11px/1.2 system-ui;letter-spacing:.05em;vertical-align:middle}
 #registerMode:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px clamp(12px,3vw,34px);background:#eff6ff;color:#184682;font-weight:650;font-size:14px;border-bottom:1px solid #cfe0f5}
 body.training #registerMode:not([hidden]){background:#fff1f2;color:#991b1b;border-color:#fecaca}
@@ -137,4 +137,13 @@ body.training #registerMode:not([hidden]){background:#fff1f2;color:#991b1b;borde
  .in-mini .shortcut{min-width:0;overflow-wrap:anywhere;padding:12px}
  .in-mini .role-wrap{min-width:0;gap:4px}
  .in-mini .crumb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+}
+
+#testRole[hidden]{display:none!important}
+.role-wrap #testRole{max-width:185px;border-color:#c58d80;background:#fff8f5;color:#90372b}
+@media(max-width:760px){
+ header:has(#testRole:not([hidden])) .crumb{display:none}
+ .role-wrap:has(#testRole:not([hidden])){flex:1;min-width:0;gap:5px}
+ .role-wrap:has(#testRole:not([hidden])) #who{display:none}
+ .role-wrap select#role,.role-wrap select#testRole{min-width:0;flex:1 1 0;padding:8px 3px;font-size:13px}
 }

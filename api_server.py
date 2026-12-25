@@ -283,6 +283,8 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                     requested = "foreman"
                 if requested == "administrator" and admin:
                     u = dict(u,role="administrator",role_label="Адміністратор",engineer="")
+                elif requested == "officePto" and admin:
+                    u = dict(u,role="pto",role_label="ПТО",engineer="")
                 elif requested in TEST_ROLES:
                     u = test_identity(u, requested)
                 elif requested:
