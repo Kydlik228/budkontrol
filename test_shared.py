@@ -138,7 +138,9 @@ def cb(tid,data):
  b.handle_callback({"id":"cb","from":{"id":tid},"message":{"chat":{"type":"private","id":tid}},"data":data})
 command(7,"/user add 900 Тестовий")
 assert d.get_user(900)["role"]=="pending"
-cb(7,"role:900:foremanO")
+cb(7,"role:900:foreman")
+assert [x["text"] for x in messages[-1][1]["inline_keyboard"][0]]==["Саша","Олег"]
+cb(7,"role:900:teamO")
 confirm=messages[-1][1]["inline_keyboard"][0][0]["callback_data"]
 cb(1,confirm)
 assert d.get_user(900)["role"]=="pending"

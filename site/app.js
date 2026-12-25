@@ -117,12 +117,18 @@ function teamPage(){
 }
 function staffForm(p){
  if(!p||p.locked||role!=='administrator')return;
- const choices={foremanS:'Прораб · Саша',foremanO:'Прораб · Олег',pto:'ПТО',accountant:'Бухгалтерія',engineerS:roles.engineerS,engineerO:roles.engineerO,manager:'Керівник',blocked:'Заблокувати доступ'};
- openModal('Змінити доступ',form('<p><b>'+esc(p.name)+'</b> · '+p.id+'</p><div class="form-field"><label for="staffRole">Нова робоча роль</label><select required name="next" id="staffRole"><option value="">Вибрати дію</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><p>Після зміни працівнику потрібно знову увійти на сайт.</p>','Застосувати'));
+ const choices={foreman:'Прораб',pto:'ПТО',accountant:'Бухгалтерія',engineerS:roles.engineerS,engineerO:roles.engineerO,manager:'Керівник',blocked:'Заблокувати доступ'};
+ openModal('Змінити доступ',form('<p><b>'+esc(p.name)+'</b> · '+p.id+'</p><div class="form-field"><label for="staffRole">Нова робоча роль</label><select required name="next" id="staffRole"><option value="">Вибрати дію</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>'+ENGINEERS.map(n=>'<option '+(p.engineer===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><p>Після зміни працівнику потрібно знову увійти на сайт.</p>','Застосувати'));
+ $('#staffRole').onchange=()=>{
+   const show=$('#staffRole').value==='foreman';
+   $('#engineerField').style.display=show?'':'none';
+   $('#staffEngineer').disabled=!show;
+ };
  attachForm(f=>{
-   const v=f.get('next');
-   if(!choices[v]||!confirm(p.name+' · '+choices[v]+'?'))return;
-   send({action:'staff',id:p.id,oldRole:p.role,oldEngineer:p.engineer,newRole:v.startsWith('foreman')?'foreman':v,engineer:v==='foremanS'?'Саша':'Олег'})
+   const v=f.get('next'),engineer=f.get('engineer')||'';
+   if(v==='foreman'&&!ENGINEERS.includes(engineer))throw Error('Оберіть головного інженера');
+   if(!choices[v]||!confirm(p.name+' · '+choices[v]+(engineer?' · Головний інженер: '+engineer:'')+'?'))return;
+   send({action:'staff',id:p.id,oldRole:p.role,oldEngineer:p.engineer,newRole:v,engineer})
  })
 }
 function navItems(){return role==='foreman'?['dashboard','registry','reports','closed','help']:['dashboard','registry','closed',...(role==='pto'?['queue','reports']:role==='accountant'?['payments']:[]),'posting','issued','reported','history',...(canManageProjects()?['projects']:[]),...(role==='administrator'?['teams']:[]),...(role==='manager'?['backup']:[]),'help']}

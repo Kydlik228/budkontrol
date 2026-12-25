@@ -1616,14 +1616,22 @@ class BudKontrolBot:
         u=self.db.get_user(target)
         if not u:raise ValueError("Профіль не знайдено. Введіть /user add ID Прізвище Ім’я.")
         label=f"<b>{esc(u['full_name'])}</b> · <code>{target}</code>\n{ROLE_LABELS.get(u['role'],'')} {esc(u['engineer'])}"
-        options={"foremanS":"Прораб · Саша","foremanO":"Прораб · Олег","pto":"ПТО","accountant":"Бухгалтерія","engineerS":"Інженер · Саша","engineerO":"Інженер · Олег","manager":"Керівник","blocked":"Видалити доступ"}
+        options={"foreman":"Прораб","pto":"ПТО","accountant":"Бухгалтерія","engineerS":"Інженер · Саша","engineerO":"Інженер · Олег","manager":"Керівник","blocked":"Видалити доступ"}
         if not choice:
             buttons=[(name,f"role:{target}:{key}") for key,name in options.items()]
             return self.send(tid,label+"\nОберіть нову роль.",ikb([buttons[i:i+2] for i in range(0,len(buttons),2)]+[[("До списку","staff:0")]]))
+        if choice=="foreman":
+            return self.send(tid,label+"\nПрораб · Оберіть головного інженера.",ikb([
+                [("Саша",f"role:{target}:teamS"),("Олег",f"role:{target}:teamO")],
+                [("До ролей",f"person:{target}")]]))
+        engineer={"teamS":"Саша","teamO":"Олег"}.get(choice,"")
+        if engineer:
+            choice="foreman"
+            options[choice]+=" · Головний інженер: "+engineer
         if choice not in options:raise ValueError("Оберіть роль кнопкою.")
         nonce=secrets.token_hex(8)
-        data=dict(id=target,newRole="foreman" if choice.startswith("foreman") else choice,
-                  engineer="Саша" if choice=="foremanS" else "Олег",oldRole=u["role"],oldEngineer=u["engineer"],
+        data=dict(id=target,newRole=choice,
+                  engineer=engineer,oldRole=u["role"],oldEngineer=u["engineer"],
                   nonce=nonce,expires=time.time()+300)
         self.db.set_state(tid,"staff","confirm",data)
         note="Історія збережеться. Усі сеанси працівника завершаться." if choice=="blocked" else "Зміна стосується робочої системи."
