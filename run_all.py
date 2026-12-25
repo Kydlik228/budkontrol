@@ -42,17 +42,17 @@ signal.signal(signal.SIGINT, shutdown)
 
 env = os.environ.copy()
 if env.get("DATABASE_URL") or env.get("BK_STORAGE")=="postgres":
-    from storage import prepare
-    from bot import DB_PATH
+    from backend.storage import prepare
+    from backend.settings import DB_PATH
     prepare(DB_PATH)
 
-procs.append(subprocess.Popen([sys.executable, "api_server.py"], cwd=str(BASE_DIR), env=env))
+procs.append(subprocess.Popen([sys.executable, "-m", "backend.server"], cwd=str(BASE_DIR), env=env))
 
 token = env.get("BOT_TOKEN", "").strip()
 if token and "ВСТАВТЕ_" not in token:
-    procs.append(subprocess.Popen([sys.executable, "bot.py"], cwd=str(BASE_DIR), env=env))
+    procs.append(subprocess.Popen([sys.executable, "-m", "telegram_bot.main"], cwd=str(BASE_DIR), env=env))
 else:
-    print("[RUNNER] BOT_TOKEN не задано в .env — запущено лише api_server.py (сайт + Mini App).", flush=True)
+    print("[RUNNER] BOT_TOKEN не задано в .env — запущено лише backend.server (сайт + Mini App).", flush=True)
 
 while True:
     for p in procs:

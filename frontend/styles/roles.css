@@ -1,0 +1,610 @@
+/* Only the authenticated owner can switch operating cabinets. */
+.role-wrap select:not(:disabled) {
+  border: 1.5px solid #399c86;
+  background-color: #f0faf6;
+  color: #184f42;
+  font-weight: 650;
+  cursor:pointer;
+}
+
+.role-wrap select:disabled {
+  opacity:.85;
+}
+
+@media(max-width:760px) {
+  .role-wrap {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap:4px;
+  }
+
+  .role-wrap label {
+    display:none;
+  }
+
+  .role-wrap #role {
+    max-width:180px;
+  }
+
+  .role-wrap #foremanAccount {
+    max-width: 92px;
+    padding-left:8px;
+  }
+
+  .role-wrap .avatar {
+    flex-shrink:0;
+  }
+
+  header {
+    min-height: 64px;
+    height: auto;
+    padding-top: 8px;
+    padding-bottom:8px;
+  }
+
+}
+
+#foremanAccount {
+  max-width: 250px;
+  min-width:120px;
+}
+
+@media(max-width:760px) {
+  .role-wrap #foremanAccount {
+    max-width: 50vw;
+    min-width:108px;
+  }
+
+}
+
+.foreman-request[data-foreman-request] {
+  cursor:pointer;
+}
+
+.foreman-request[data-foreman-request]:hover {
+  border-color:#81b7a5;
+}
+
+.foreman-card-title {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor:pointer;
+}
+
+.foreman-card-title:hover {
+  text-decoration:underline;
+}
+
+.report-pick-list {
+  display: grid;
+  gap: 10px;
+  margin-top:12px;
+}
+
+.report-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+  border: 1px solid #d5e5de;
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  padding: 15px 16px;
+  cursor: pointer;
+  min-height:100px;
+}
+
+.report-pick:hover,.report-pick:focus-visible {
+  background: #f3fbf7;
+  border-color: #23866c;
+  outline-color:#23866c;
+}
+
+.report-pick-main,.report-pick-amount {
+  display: grid;
+  gap: 5px;
+  min-width:0;
+}
+
+.report-pick-main strong {
+  font-size: 17px;
+  overflow-wrap:anywhere;
+}
+
+.report-pick-main>span:last-child {
+  font-size: 14px;
+  color: #516473;
+  overflow-wrap:anywhere;
+}
+
+.report-pick-amount {
+  text-align: right;
+  flex-shrink:0;
+}
+
+.report-pick-amount small {
+  font-size: 13px;
+  color:#566b61;
+}
+
+.report-pick-amount b {
+  font-size: 18px;
+  color:#176b57;
+}
+
+.report-pick-action {
+  border-radius: 7px;
+  background: #176b57;
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  padding: 9px 13px;
+  text-align:center;
+}
+
+.report-pick:active {
+  background:#e8f4ed;
+}
+
+@media(max-width:480px) {
+  .report-pick {
+    gap: 10px;
+    padding: 12px;
+    align-items: stretch;
+    flex-direction:column;
+  }
+
+  .report-pick-amount {
+    text-align: left;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    border-top: 1px solid #e3ebe6;
+    padding-top:10px;
+  }
+
+  .report-pick-amount small {
+    grid-column:1;
+  }
+
+  .report-pick-amount b {
+    grid-column:1;
+  }
+
+  .report-pick-action {
+    grid-row: 1/3;
+    grid-column: 2;
+    min-height: 44px;
+    display: grid;
+    place-items:center;
+  }
+
+}
+
+.foreman-create-grid {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin-bottom:12px;
+}
+
+.foreman-create-grid .shortcut {
+  min-width:0;
+}
+
+.foreman-create-grid .shortcut strong {
+  font-size: 18px;
+  overflow-wrap:anywhere;
+}
+
+.foreman-nav-grid {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+
+.receipt-materials {
+  border-color: #d6b475!important;
+  background: #fff8e9!important;
+  color:#68480e;
+}
+
+.receipt-materials .shortcut-icon {
+  background: #f4e3b6;
+  color:#805a13;
+}
+
+.receipt-car {
+  border-color: #8bb4d4!important;
+  background: #eff7ff!important;
+  color:#225982;
+}
+
+.receipt-car .shortcut-icon {
+  background: #d7e9f9;
+  color:#225982;
+}
+
+.receipt-generator {
+  border-color: #b8abd8!important;
+  background: #f6f1ff!important;
+  color:#5a4785;
+}
+
+.receipt-generator .shortcut-icon {
+  background: #e8dff8;
+  color:#5a4785;
+}
+
+.foreman-create-grid .receipt-shortcut:hover {
+  filter:brightness(.97);
+}
+
+@media(max-width:1050px) {
+  .foreman-create-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+
+}
+
+@media(max-width:600px) {
+  .foreman-create-grid,.foreman-nav-grid {
+    grid-template-columns:1fr;
+  }
+
+  .foreman-create-grid .shortcut {
+    min-height:77px;
+  }
+
+  .foreman-create-grid .shortcut strong {
+    font-size:18px;
+  }
+
+}
+
+.project-team-section {
+  margin:0 0 16px;
+}
+
+.project-team-section .project-grid {
+  padding-top:14px;
+}
+
+.project-team-section .project-card>div {
+  flex: 1;
+  min-width:0;
+}
+
+.project-assign {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap:wrap;
+}
+
+.project-assign label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  flex: 1;
+  min-width:135px;
+}
+
+.project-assign select {
+  width: 100%;
+  min-height:40px;
+}
+
+.project-assign button {
+  min-height:40px;
+}
+
+.project-assignment-note {
+  margin:12px 16px;
+}
+
+.project-add select {
+  min-height:44px;
+}
+
+.work-review-picker {
+  min-width: 0;
+  margin: 13px 0;
+  padding: 10px 12px;
+  border: 1px solid #dfe5eb;
+  border-radius:9px;
+}
+
+.work-review-picker legend {
+  font-weight: 700;
+  font-size: 15px;
+  padding:0 6px;
+}
+
+.work-review-picker .muted {
+  margin: 0 0 8px;
+  font-size:13px;
+}
+
+.work-review-list {
+  display: grid;
+  gap: 5px;
+  max-height: 230px;
+  overflow: auto;
+  overscroll-behavior:contain;
+}
+
+.work-review-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #e1e6ea;
+  border-radius: 7px;
+  background: #fff;
+  padding: 9px;
+  min-height: 44px;
+  cursor:pointer;
+}
+
+.work-review-option input[type=checkbox] {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #b52f3b;
+  cursor: pointer;
+  min-height: 0;
+  padding: 0;
+  margin:0;
+}
+
+.work-review-name {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  overflow-wrap:anywhere;
+}
+
+.work-review-name small {
+  font-size: 12px;
+  color:#607080;
+}
+
+.work-review-option>strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  white-space:nowrap;
+}
+
+.work-review-option:has(input:checked) {
+  background: #fee8e8;
+  border-color: #cf6671;
+  color:#8f2330;
+}
+
+.work-flagged {
+  background: #ffebed!important;
+  color:#902c37;
+}
+
+.work-flagged td {
+  background: #ffebed!important;
+  border-bottom-color:#edb3b9!important;
+}
+
+.work-edit-row.work-flagged {
+  border: 1px solid #d57b85;
+  border-radius: 8px;
+  box-shadow:inset 4px 0 #c23e4e;
+}
+
+.work-edit-row.work-flagged .work-row-num {
+  color: #a72937;
+  font-weight:800;
+}
+
+.work-edit-row.work-flagged input {
+  border-color: #d58b93;
+  background:#fff9fa;
+}
+
+.work-flag-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a72937;
+  margin-top:3px;
+}
+
+.work-flag-notice {
+  background: #ffebed;
+  color:#902c37;
+}
+
+.work-flag-notice p,.foreman-return p {
+  margin: 5px 0 0;
+  white-space:pre-wrap;
+}
+
+@media(max-width:600px) {
+  .work-review-list {
+    max-height:210px;
+  }
+
+  .work-review-option {
+    gap:7px;
+  }
+
+  .work-review-option>strong {
+    font-size:13px;
+  }
+
+  .work-review-picker {
+    padding:9px;
+  }
+
+}
+
+/* Explicit list mode keeps the actual compact table available on narrow screens. */
+@media(max-width:760px) {
+  .foreman-mode.request-list-mode .compact-register-scroll {
+    display: block;
+    overflow-x: auto;
+    max-width:100%;
+  }
+
+  .foreman-mode.request-list-mode .mobile-list {
+    display:none;
+  }
+
+}
+
+.badge.reconcile {
+  background: #ffedd5;
+  color:#963c0d;
+}
+
+/* Спільні тестові заявки */
+body.training {
+  --test-stripes:repeating-linear-gradient(135deg,rgba(220,38,38,.105) 0 5px,transparent 5px 15px);
+}
+
+body.training :is(.foreman-request,.approval-card,.mobile-card,.posting-card,.report-pick,.history-item,tbody td,.modal-head) {
+  background-image: var(--test-stripes)!important;
+}
+
+body.training :is(.foreman-request,.approval-card,.mobile-card,.posting-card,.report-pick,.history-item) {
+  border-left:3px solid #dc2626;
+}
+
+body.training #testRole {
+  color: #991b1b;
+  border: 1px solid #dc2626!important;
+  background:#fff1f2!important;
+}
+
+.test-tag {
+  display: inline-block;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #b91c1c;
+  color: white;
+  font: 700 11px/1.2 system-ui;
+  letter-spacing: .05em;
+  vertical-align:middle;
+}
+
+#registerMode:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px clamp(12px,3vw,34px);
+  background: #eff6ff;
+  color: #184682;
+  font-weight: 650;
+  font-size: 14px;
+  border-bottom:1px solid #cfe0f5;
+}
+
+body.training #registerMode:not([hidden]) {
+  background: #fff1f2;
+  color: #991b1b;
+  border-color:#fecaca;
+}
+
+#switchRegister {
+  border-color: currentColor;
+  color: #194b86;
+  background:#fff;
+}
+
+#registerMode[data-live=true] #switchRegister {
+  color:#991b1b;
+}
+
+.staff-row {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr minmax(130px,auto);
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid #e1e7ef;
+  overflow-wrap:anywhere;
+}
+
+.staff-row small {
+  color:#64748b;
+}
+
+@media(max-width:700px) {
+  .staff-row {
+    grid-template-columns: 1fr;
+    gap:7px;
+  }
+
+  .staff-row .btn {
+    width:100%;
+  }
+
+}
+
+#role[hidden],#registerMode[hidden],#login[hidden] {
+  display:none!important;
+}
+
+.role-wrap {
+  flex-wrap:wrap;
+}
+
+#who {
+  font-size:13px;
+}
+
+@media(max-width:720px) {
+  #who {
+    display:none;
+  }
+
+  header {
+    height: auto;
+    min-height:60px;
+  }
+
+}
+
+.full-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #145639;
+  min-height: 36px;
+  margin:2px 0 6px;
+}
+
+.full-check input[type=checkbox] {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  margin: 0;
+  accent-color:#147548;
+}
+
+.payment-input-cell .full-check {
+  max-width: 175px;
+  white-space: normal;
+  text-align:left;
+}
+
+.inline-pay[hidden],.form-field[hidden] {
+  display:none!important;
+}

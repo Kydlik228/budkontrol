@@ -1,0 +1,93 @@
+.in-mini {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  min-height:100dvh;
+}
+
+@media(max-width:600px) {
+  .in-mini .main,.in-mini #content,.in-mini .panel {
+    min-width: 0;
+    max-width:100%;
+  }
+
+  .in-mini #content {
+    padding:10px 10px max(24px,env(safe-area-inset-bottom));
+  }
+
+  .in-mini input:not([type=checkbox]),.in-mini select,.in-mini textarea {
+    font-size:16px;
+  }
+
+  .in-mini .btn,.in-mini .full-check,.in-mini .nav-btn {
+    min-height:44px;
+  }
+
+  .in-mini dialog[open] {
+    width: 100%;
+    max-width: 100vw;
+    max-height: 94dvh;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom:env(safe-area-inset-bottom);
+  }
+
+  .in-mini .foreman-create-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+
+  .in-mini .shortcut {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding:12px;
+  }
+
+  .in-mini .role-wrap {
+    min-width: 0;
+    gap:4px;
+  }
+
+  .in-mini .crumb {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width:0;
+  }
+
+}
+
+#testRole[hidden] {
+  display:none!important;
+}
+
+.role-wrap #testRole {
+  max-width: 185px;
+  border-color: #c58d80;
+  background: #fff8f5;
+  color:#90372b;
+}
+
+@media(max-width:760px) {
+  header:has(#testRole:not([hidden])) .crumb {
+    display:none;
+  }
+
+  .role-wrap:has(#testRole:not([hidden])) {
+    flex: 1;
+    min-width: 0;
+    gap:5px;
+  }
+
+  .role-wrap:has(#testRole:not([hidden])) #who {
+    display:none;
+  }
+
+  .role-wrap select#role,.role-wrap select#testRole {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 8px 3px;
+    font-size:13px;
+  }
+
+}

@@ -1,0 +1,547 @@
+/* Multi-position requests. Each financial operation stays attached to the request. */
+dialog.wide-work-modal {
+  width:min(940px,calc(100% - 24px));
+}
+
+.work-editor {
+  margin:18px 0 22px;
+}
+
+.work-editor-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap:12px;
+}
+
+.work-editor-title h3 {
+  margin: 0;
+  font-size:18px;
+}
+
+.work-editor-title span {
+  font-size: 14px;
+  font-weight: 650;
+  color:#167b65;
+}
+
+.work-editor>.muted {
+  margin:6px 0 14px;
+}
+
+.work-table-head,.work-edit-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0,1fr) minmax(95px,.38fr) minmax(85px,.3fr);
+  gap: 8px;
+  align-items:center;
+}
+
+.work-table-head {
+  background: #e8f0f3;
+  padding: 10px 8px;
+  border-radius: 7px 7px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  color:#41566a;
+}
+
+.work-edit-row {
+  padding: 7px 8px;
+  border-bottom:1px solid #e0e6ec;
+}
+
+.work-edit-row:nth-child(even) {
+  background:#f8fafb;
+}
+
+.work-row-num {
+  font-size: 14px;
+  color: #607285;
+  text-align:center;
+}
+
+.work-edit-row label {
+  min-width:0;
+}
+
+.work-edit-row label>span {
+  display:none;
+}
+
+.work-edit-row input {
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  padding:10px 9px;
+}
+
+.work-edit-row input::placeholder {
+  color:#8794a2;
+}
+
+.work-detail {
+  margin: 14px 0 18px;
+  padding: 0;
+  border: 1px solid #dfe7ed;
+  border-radius: 9px;
+  overflow:hidden;
+}
+
+.work-detail h3 {
+  font-size: 16px;
+  margin: 0;
+  padding: 13px 15px;
+  background: #edf5f2;
+  color:#245e53;
+}
+
+.work-detail-scroll {
+  overflow:auto;
+}
+
+.work-detail table {
+  white-space:normal;
+}
+
+.work-detail th {
+  font-size: 13px;
+  padding: 9px 10px;
+  white-space:nowrap;
+}
+
+.work-detail td {
+  padding:9px 10px;
+}
+
+.work-detail td:nth-child(2) {
+  min-width:145px;
+}
+
+.work-detail td:nth-child(3),.work-detail td:nth-child(4) {
+  white-space:nowrap;
+}
+
+.wide-work-modal .form-actions {
+  position: sticky;
+  bottom: -24px;
+  background: white;
+  padding: 13px 0 8px;
+  border-top:1px solid #e0e6ec;
+}
+
+@media(max-width:600px) {
+  .work-table-head {
+    display:none;
+  }
+
+  .work-edit-row {
+    grid-template-columns: 25px minmax(0,1fr) minmax(0,1fr);
+    gap: 8px;
+    padding:12px 0;
+  }
+
+  .work-row-num {
+    grid-row: span 2;
+    align-self: start;
+    padding-top:30px;
+  }
+
+  .work-name {
+    grid-column:2/4;
+  }
+
+  .work-edit-row label>span {
+    display: block;
+    font-size: 12px;
+    font-weight: 650;
+    color: #526779;
+    margin-bottom:5px;
+  }
+
+  .work-edit-row input {
+    padding:10px 8px;
+  }
+
+  .work-unit,.work-quantity {
+    grid-row:2;
+  }
+
+  .work-unit {
+    grid-column:2;
+  }
+
+  .work-quantity {
+    grid-column:3;
+  }
+
+  .wide-work-modal .form-actions {
+    bottom:-18px;
+  }
+
+}
+
+/* Grouped finance registers and direct issue entry */
+#foremanAccount[hidden] {
+  display:none;
+}
+
+#foremanAccount {
+  font-size: 14px;
+  max-width:180px;
+}
+
+.engineer-block {
+  border-top:1px solid var(--border);
+}
+
+.engineer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 20px;
+  background: #dcece7;
+  color:#195a4a;
+}
+
+.engineer-heading h2,.engineer-heading h3 {
+  margin: 0;
+  font-size:17px;
+}
+
+.engineer-heading span {
+  font-size: 13px;
+  font-weight:600;
+}
+
+.pay-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom:18px;
+}
+
+.pay-toolbar h2 {
+  color: #176b57;
+  font-size: 27px;
+  margin:6px 0;
+}
+
+.pay-toolbar label {
+  font-size: 14px;
+  display: grid;
+  gap: 6px;
+  font-weight:650;
+}
+
+.pay-engineer {
+  margin-bottom:20px;
+}
+
+.pay-engineer:last-child {
+  margin-bottom:0;
+}
+
+.pay-person h3 {
+  font-size: 16px;
+  background: #f0f4f6;
+  padding: 14px 20px;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap:8px;
+}
+
+.pay-person h3 small {
+  font-weight: 550;
+  color:#5a6e78;
+}
+
+.payment-scroll {
+  overflow:auto;
+}
+
+.payment-table {
+  width: 100%;
+  min-width:860px;
+}
+
+.payment-table th {
+  color: #536b7d;
+  white-space:normal;
+}
+
+.payment-table td {
+  padding:10px 12px;
+}
+
+.inline-pay {
+  background: white!important;
+  border: 1px solid #9db8ac;
+  width: 130px;
+  min-height: 44px;
+  font-weight:650;
+}
+
+.inline-pay:focus {
+  border-color:#167b65;
+}
+
+.link-button {
+  border: 0;
+  background: transparent;
+  color: #167b65;
+  text-decoration: underline;
+  font-weight: 750;
+  padding:0;
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap:18px;
+}
+
+.team-box {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow:hidden;
+}
+
+.team-box h2 {
+  padding: 14px 16px;
+  background: #e5f1ee;
+  margin:0;
+}
+
+.team-member {
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom:1px solid var(--border);
+}
+
+.team-member:last-child {
+  border:0;
+}
+
+.team-add {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top:22px;
+}
+
+.team-add label {
+  display: grid;
+  gap: 6px;
+  font-size:14px;
+}
+
+.team-add input {
+  min-width:220px;
+}
+
+.auto-fields {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 10px;
+  background: #edf5f2;
+  padding: 14px;
+  border-radius: 9px;
+  margin:16px 0;
+}
+
+.auto-fields>div {
+  min-width:0;
+}
+
+.auto-fields span {
+  font-size: 12px;
+  color: #527166;
+  display: block;
+  margin-bottom:5px;
+}
+
+.auto-fields b {
+  font-size: 15px;
+  overflow-wrap:anywhere;
+}
+
+dialog.wide-work-modal {
+  width:min(1110px,calc(100% - 24px));
+}
+
+.priced-head,.priced-row {
+  grid-template-columns:24px minmax(0,1fr) minmax(85px,.35fr) minmax(90px,.35fr) minmax(110px,.44fr) minmax(110px,.44fr);
+}
+
+.work-calc {
+  background: #edf5f2;
+  color: #176b57;
+  min-height: 40px;
+  padding: 9px 5px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 14px;
+  font-weight: 750;
+  overflow-wrap:anywhere;
+}
+
+.work-calc span {
+  display:none;
+}
+
+.request-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  background: #dceee7;
+  padding: 15px 16px;
+  border-radius: 8px;
+  color: #235a4a;
+  font-weight:750;
+}
+
+.request-total output {
+  font-size:24px;
+}
+
+.backup-status {
+  margin-bottom:20px;
+}
+
+.backup-status>strong {
+  display: block;
+  font-size: 26px;
+  margin: 12px 0;
+  color:#176b57;
+}
+
+@media(max-width:850px) {
+  .priced-head {
+    display:none;
+  }
+
+  .priced-row {
+    grid-template-columns: 25px minmax(0,1fr) minmax(0,1fr);
+    gap: 8px;
+    padding:12px 0;
+  }
+
+  .priced-row .work-row-num {
+    grid-row: span 3;
+    align-self: start;
+    padding-top:30px;
+  }
+
+  .priced-row .work-name {
+    grid-column:2/4;
+  }
+
+  .priced-row label>span {
+    display: block;
+    font-size: 12px;
+    font-weight: 650;
+    color: #526779;
+    margin-bottom:5px;
+  }
+
+  .priced-row .work-unit {
+    grid-row: 2;
+    grid-column:2;
+  }
+
+  .priced-row .work-quantity {
+    grid-row: 2;
+    grid-column:3;
+  }
+
+  .priced-row .work-price {
+    grid-row: 3;
+    grid-column:2;
+  }
+
+  .priced-row .work-calc {
+    grid-row: 3;
+    grid-column: 3;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+    padding:6px 10px;
+  }
+
+  .priced-row .work-calc span {
+    display: block;
+    font-size: 12px;
+    color:#527166;
+  }
+
+  .auto-fields {
+    grid-template-columns:1fr 1fr;
+  }
+
+  .team-grid {
+    grid-template-columns:1fr;
+  }
+
+}
+
+@media(max-width:760px) {
+  .role-wrap {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap:6px;
+  }
+
+  .role-wrap label {
+    display:none;
+  }
+
+  #foremanAccount {
+    max-width:140px;
+  }
+
+  .role-wrap .avatar {
+    display:none;
+  }
+
+  .engineer-heading {
+    padding: 12px;
+    align-items: flex-start;
+    flex-wrap:wrap;
+  }
+
+  .engineer-heading h2,.engineer-heading h3 {
+    font-size:15px;
+  }
+
+  .pay-toolbar {
+    align-items: flex-start;
+    flex-wrap:wrap;
+  }
+
+  .pay-person h3 {
+    padding: 12px;
+    flex-wrap:wrap;
+  }
+
+  .request-total {
+    flex-wrap:wrap;
+  }
+
+  .request-total output {
+    font-size:22px;
+  }
+
+}

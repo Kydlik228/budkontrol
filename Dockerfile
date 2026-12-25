@@ -8,16 +8,16 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     DATA_DIR=/app/data \
     DB_PATH=/app/data/budkontrol.db \
-    SITE_DIR=/app/site \
-    WEBAPP_DIR=/app/webapp \
+    SITE_DIR=/app/frontend \
     WEB_HOST=0.0.0.0 \
     WEB_PORT=8080
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY bot.py api_server.py run_all.py storage.py schema.sql v23.py rules.mjs ./
-COPY site ./site
-COPY webapp ./webapp
+COPY run_all.py ./
+COPY frontend/ ./frontend/
+COPY backend/ ./backend/
+COPY telegram_bot/ ./telegram_bot/
 
 RUN mkdir -p /app/data/backups /app/data/uploads
 
