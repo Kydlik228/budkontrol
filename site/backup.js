@@ -13,6 +13,9 @@ function backupSheets(s){
  {name:'Видано',rows:[['№ заявки','Інженер','Прораб','Об’єкт','Дата','Сума','Спосіб','Примітка'],...r.flatMap(q=>q.payments.map(x=>[q.id,team(q),q.person,q.project,x.date,x.amount,x.method,x.note]))]},
  {name:'Відзвітовано',rows:[['№ заявки','Інженер','Прораб','Об’єкт','Дата','Сума','Статус','Коментар','Дата рішення','Примітка ПТО','Документи'],...r.flatMap(q=>q.reports.map(x=>[q.id,team(q),q.person,q.project,x.date,x.amount,({pending:'На перевірці',accepted:'Погоджено',rejected:'Повернуто'}[x.state]),x.note,x.review,x.comment,x.files.join(' | ')]))]},
  {name:'Архів повернень',rows:[['№ заявки','Інженер','Прораб','Дата','Сума','Примітка'],...r.flatMap(q=>q.refunds.map(x=>[q.id,team(q),q.person,x.date,x.amount,x.note]))]},
+ {name:'Чеки',rows:[['№','Об’єкт','Прораб','Вид','Сума','Фото'],...r.flatMap(q=>(q.receipts||[]).map(x=>[q.id,q.project,q.person,receiptLabel(q),x.amount,x.photo.name]))]},
+ {name:'Проведення 1С',rows:[['№','Сума','Дата','Бухгалтер','Документ'],...r.flatMap(q=>postingEntries(q).map(x=>[q.id,x.amount,x.posting?.date||'Очікує',x.posting?.actor||'',x.posting?.reference||'']))]},
+ {name:'Коригування',rows:[['№','Дата','Причина','Деталі','Проведено'],...r.flatMap(q=>(q.corrections||[]).map(x=>[q.id,x.date,x.reason,x.detail,x.posting?.date||'Очікує']))]},
  {name:'Історія',rows:[['№ заявки','Дата','Користувач','Роль','Дія'],...r.flatMap(q=>q.history.map(x=>[q.id,x.date,x.actor,x.role,x.action]))]},
  {name:'Прораби',rows:[['ПІБ','Головний інженер'],...s.directory.map(x=>[x.name,x.engineer])]},
  {name:'Об’єкти',rows:[['Назва об’єкта','Додав','Дата'],...(s.projects||[]).map(x=>[x.name,x.addedBy,x.date])]}

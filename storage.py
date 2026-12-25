@@ -141,6 +141,14 @@ def smoke():
         db.review_report(rid,rep,dict(user,role="pto"),True)
         if db.get_request(rid)["reported_kop"] != 100 or not db.web_user(db.web_token(user["tg_id"]),True):
             raise RuntimeError("PostgreSQL smoke test failed")
+        import v23
+        created=v23.transact(db,user,dict(action="new",clientId="isolated",project="Тест",executor="X",
+            workItems=[dict(title="A",unit="м",quantity=2,price=5)],due=bot.today_kyiv()))
+        record=db.build_snapshot(user,[created["id"]])["requests"][0]
+        v23.transact(db,dict(user,role="pto"),dict(action="approve",id=record["id"],version=record["version"],amount=10))
+        if db.get_request(record["id"])["approved_kop"]!=1000:
+            raise RuntimeError("v23 temporary table check failed")
+        print("V23 isolated workflow passed",flush=True)
         with closing(sqlite3.connect(":memory:")) as target:
             db.conn.backup(target)
             with closing(connect()) as verify:
@@ -155,6 +163,10 @@ def prepare(path):
     marker = path.with_suffix(".postgres-active")
     with closing(connect()) as raw:
         if raw.execute("SELECT to_regclass('budkontrol.migration_state')").fetchone()[0]:
+            check=path.with_suffix(".v23-checked")
+            if not check.exists():
+                smoke()
+                check.write_text("ok")
             if not raw.execute("SELECT 1 FROM migration_state WHERE version=1").fetchone():
                 raise RuntimeError("Incomplete schema")
         else:

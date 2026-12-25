@@ -1,0 +1,75 @@
+import os, tempfile, base64, json, uuid, datetime
+from pathlib import Path
+from http.server import ThreadingHTTPServer
+import urllib.request as http, urllib.error,threading
+tmp=tempfile.TemporaryDirectory()
+os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_STORAGE='sqlite')
+os.environ.pop('DATABASE_URL',None)
+import bot,api_server as api
+db=api.get_database()
+tokens={}
+for i,r in enumerate(['foreman','pto','accountant','manager','foreman'],1):
+ db.upsert_user(i,'','Tester'+str(i),r,'Саша' if i==1 else 'Олег')
+ tokens[i]=db.web_token(i,'session')
+srv=ThreadingHTTPServer(('127.0.0.1',0),api.BudKontrolHandler)
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+base='http://127.0.0.1:'+str(srv.server_port)
+def call(uid,body=None,path='operation',expect=200):
+ try:
+  res=http.urlopen(http.Request(base+'/api/'+path,json.dumps(body).encode() if body else None,{'X-Web-Session':tokens[uid]}))
+  assert expect==200
+  return res.read() if path.startswith('file?') else json.load(res)
+ except urllib.error.HTTPError as ex:
+  assert ex.code==expect,(ex.code,ex.read())
+def read(rid):
+ return next(r for r in call(2,path='office')['requests'] if r['id']==rid)
+def action(i,rid,a,expect=200,**fields):
+ return call(i,dict(action=a,id=rid,version=read(rid)['version'],**fields),expect=expect)
+call(2,dict(name='A',engineer='Саша'),'project')
+assert 'A' not in [x['name'] for x in call(5,path='office')['projects']]
+today=bot.today_kyiv()
+work=dict(action='new',clientId='a',project='A',executor='X',workItems=[dict(title='Paint',unit='m',quantity=3,price=50)],due=today)
+call(5,work,expect=400)
+rid=call(1,work)['id']
+assert rid==call(1,work)['id']
+version=read(rid)['version']
+action(2,rid,'return',note='fix',workFlags=[1])
+assert read(rid)['workFlags']==[1]
+call(1,dict(work,id=rid,version=version,action='edit'),expect=409)
+call(1,dict(work,id=rid,version=read(rid)['version'],action='edit'))
+action(2,rid,'approve',amount=150)
+action(1,rid,'report',amount=100)
+pid=read(rid)['reports'][0]['id']
+action(2,rid,'acceptReport',reportId=pid)
+action(3,rid,'pay',amount=50,method='Готівка',date=today)
+assert db.get_request(rid)['paid_kop']==5000
+rid2=call(1,dict(work,clientId='b'))['id']
+action(2,rid2,'approve',amount=150)
+action(2,rid,'transferReport',reportId=pid,reason='test',targets=[dict(id=rid2,version=read(rid2)['version'],amount=100)])
+assert db.get_request(rid2)['reported_kop']==10000 and db.get_request(rid)['reported_kop']==0
+action(3,rid,'correct1c',correctionId=read(rid)['corrections'][0]['id'])
+raw='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+for kind in ['car','materials','generator']:
+ rid=call(1,dict(action='newReceipt',receiptType=kind,clientId=kind,project='A',receiptItems=[dict(amount=500,fileIndex=0)],due=today,_uploads=[dict(name='img.png',data=raw)]))['id']
+ key=read(rid)['receipts'][0]['photo']['key']
+ path=f'file?id={rid}&key={key}'
+ assert call(2,path=path)==base64.b64decode(raw)
+ call(5,path=path,expect=404)
+ action(2,rid,'approve',amount=400,expect=400)
+ action(2,rid,'approve',amount=500)
+ action(3,rid,'post1c',reportId='receipt')
+ action(3,rid,'post1c',reportId='receipt',expect=409)
+ action(3,rid,'pay',amount=500,method='Готівка',date=today)
+ assert db.get_request(rid)['outstanding_kop']==0
+rid=call(1,dict(work,clientId='cancel'))['id']
+action(1,rid,'cancelRequest')
+assert not db.get_request(rid)
+import subprocess
+subprocess.run(["node","test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
+if os.getenv("UI_CHECK"):
+ import subprocess
+ bot.OFFICE_ADMINS={"7":"Example"}
+ db.training_db().add_project("Example","Test")
+ subprocess.run(["node","browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_CODE=db.web_token(7)))
+srv.shutdown()
+print("PASS v23")

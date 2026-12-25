@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import bot as bk_bot
+import v23
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -366,6 +367,22 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                 self.send_json(503, {"ok":False})
             return
 
+        if path == "/api/file":
+            u,status=self.authenticate()
+            if not u or u["source"]!="browser":return self.send_json(403,{"error":"Немає доступу"})
+            try: found=v23.document(office_db(u),u,int(qs["id"][0]),qs["key"][0])
+            except (OSError,ValueError,KeyError):found=None
+            if not found:return self.send_json(404,{"error":"Файл недоступний"})
+            data,mime=found
+            self.send_response(200)
+            self.send_header("Content-Type",mime or "application/octet-stream")
+            self.send_header("Content-Disposition","inline" if mime else "attachment")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Cache-Control","private, no-store")
+            self.send_header("Content-Length",str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path == "/api/office":
             u,status=self.authenticate()
             if not u or u["source"]!="browser":
@@ -376,6 +393,8 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                 db.conn.execute("BEGIN")
                 try:
                     result=db.build_snapshot(u)
+                    if u["role"]=="pto":
+                        result["members"]=[dict(name=x["full_name"],engineer=x["engineer"],role="foreman",active=True) for x in db.list_users("foreman")]
                     if u["role"]=="administrator" and u.get("office_admin"):
                         result["staff"]=staff_list(db)
                 finally: db.conn.rollback()
@@ -394,7 +413,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             if not user:
                 self.send_json(status, {"error": "Немає доступу" if status == 403 else "Unauthorized"})
                 return
-            self.send_json(200, {"items": office_db(user).list_projects()})
+            self.send_json(200, {"items": [x for x in office_db(user).list_projects() if v23.allowed(office_db(user),x["name"],user)]})
             return
 
         if path == "/api/requests":
@@ -458,6 +477,18 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
+        if parsed.path in ("/api/operation","/api/project"):
+            u,status=self.authenticate()
+            if not u or u["source"]!="browser":return self.send_json(403,{"error":"Немає доступу"})
+            try:
+                n=int(self.headers.get("Content-Length",0))
+                if not 0<n<=41000000:raise ValueError("Завеликий запит")
+                p=json.loads(self.rfile.read(n))
+                if not isinstance(p,dict):raise ValueError("Перевірте дані")
+                return self.send_json(200,v23.transact(office_db(u),u,p,parsed.path=="/api/project"))
+            except v23.Rejected as e:return self.send_json(e.status,{"error":str(e)})
+            except (ValueError,KeyError,AttributeError,TypeError,OverflowError) as e:
+                return self.send_json(400,{"error":str(e)[:180]})
         if parsed.path in ("/api/login","/api/action","/api/logout"):
             try:
                 n=int(self.headers.get("Content-Length",0))
@@ -480,7 +511,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                     i=int(b.get("id",0))
                     note=str(b.get("note",""))
                     if a=="staff" and role=="administrator" and u.get("office_admin"): change_staff(db,u,b)
-                    elif a=="project" and role in ("manager","pto","engineerS","engineerO"): db.add_project(b["name"],u["full_name"])
+                    elif a=="project" and role in ("manager","pto","engineerS","engineerO"): v23.transact(db,u,dict(b,engineer=b.get("engineer","Обидва")),True)
                     elif a=="approve" and role=="pto": db.approve_request(i,u,to_kop(b["amount"]),note)
                     elif a=="return" and role=="pto": db.return_request(i,u,note)
                     elif a in ("acceptReport","rejectReport") and role=="pto": db.review_report(i,b["pid"],u,a=="acceptReport",note)

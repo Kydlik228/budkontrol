@@ -12,6 +12,7 @@ import html
 import hmac
 import io
 import json
+import v23
 import logging
 import mimetypes
 import os
@@ -661,7 +662,7 @@ class Database:
 
     def list_projects(self) -> list[dict[str, Any]]:
         with self.lock:
-            return [dict(r) for r in self.conn.execute("SELECT * FROM projects ORDER BY id").fetchall()]
+            return [dict(r,engineer=v23.team(self,r["name"])) for r in self.conn.execute("SELECT * FROM projects ORDER BY id").fetchall()]
 
     def get_project_by_id(self, pid: int) -> dict[str, Any] | None:
         with self.lock:
@@ -738,7 +739,10 @@ class Database:
         approved_kop = int(r["approved_kop"])
         due_kop = approved_kop - paid_kop
         outstanding_kop = paid_kop - reported_kop - refunded_kop
-        available_kop = outstanding_kop - pending_kop
+        if r["category"].startswith("Відшкодування"):
+            reported_kop = approved_kop
+        outstanding_kop = max(0,paid_kop - reported_kop - refunded_kop)
+        available_kop = max(0, approved_kop - reported_kop - refunded_kop - pending_kop)
         r["paid_kop"] = paid_kop
         r["reported_kop"] = reported_kop
         r["pending_kop"] = pending_kop
@@ -746,6 +750,7 @@ class Database:
         r["due_kop"] = due_kop
         r["outstanding_kop"] = outstanding_kop
         r["available_kop"] = available_kop
+        r["refundable_kop"] = max(0,outstanding_kop - pending_kop)
         if r["stage"] == "new":
             st = "new"
         elif r["stage"] == "returned":
@@ -767,12 +772,16 @@ class Database:
 
     def get_request(self, req_id: int) -> dict[str, Any] | None:
         with self.lock:
-            row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+            row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
             return self._hydrate_request(row) if row else None
 
-    def list_requests(self, user: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    def list_requests(self, user: dict[str, Any] | None = None, ids=None, archive=False) -> list[dict[str, Any]]:
         with self.lock:
-            rows = self.conn.execute("SELECT * FROM requests ORDER BY id DESC").fetchall()
+            sql = "SELECT * FROM requests WHERE " + ("1=1" if archive else "NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))")
+            if ids is not None:
+                if not ids: return []
+                sql += " AND id IN ("+",".join("?" for _ in ids)+")"
+            rows = self.conn.execute(sql+" ORDER BY id DESC",tuple(ids or [])).fetchall()
             items = [self._hydrate_request(r) for r in rows]
         if not user:
             return items
@@ -821,6 +830,7 @@ class Database:
         with self.lock:
             self._begin()
             try:
+                if not v23.allowed(self,project,user):raise ValueError("Об’єкт іншої команди.")
                 rid = self._next_req_id_tx()
                 self.conn.execute(
                     """INSERT INTO requests(
@@ -873,9 +883,11 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
+                if row["category"].startswith("Відшкодування"):
+                    raise ValueError("Для операцій із чеками відкрийте сайт через /site.")
                 if row["person_tg_id"] != user["tg_id"]:
                     raise ValueError("Ви не є автором цієї заявки.")
                 if row["stage"] != "returned":
@@ -910,9 +922,11 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
+                if row["category"].startswith("Відшкодування"):
+                    raise ValueError("Для операцій із чеками відкрийте сайт через /site.")
                 if row["stage"] != "new":
                     raise ValueError("Заявка вже оброблена.")
                 amt = int(row["amount_kop"]) if approved_kop is None else int(approved_kop)
@@ -939,7 +953,7 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
                 if row["stage"] != "new":
@@ -961,7 +975,7 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
                 if row["stage"] != "approved":
@@ -999,9 +1013,11 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
+                if row["category"].startswith("Відшкодування"):
+                    raise ValueError("Для операцій із чеками відкрийте сайт через /site.")
                 paid_kop = int(
                     self.conn.execute("SELECT COALESCE(SUM(amount_kop), 0) FROM payments WHERE request_id=?", (req_id,)).fetchone()[0]
                 )
@@ -1051,9 +1067,11 @@ class Database:
         with self.lock:
             self._begin()
             try:
-                row = self.conn.execute("SELECT * FROM requests WHERE id=?", (req_id,)).fetchone()
+                row = self.conn.execute("SELECT * FROM requests WHERE id=? AND NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))", (req_id,)).fetchone()
                 if not row:
                     raise ValueError("Заявку не знайдено.")
+                if row["category"].startswith("Відшкодування"):
+                    raise ValueError("Для операцій із чеками відкрийте сайт через /site.")
                 if actor["role"] == "foreman" and row["person_tg_id"] != actor["tg_id"]:
                     raise ValueError("Ви не є автором цієї заявки.")
                 paid_kop = int(
@@ -1072,7 +1090,7 @@ class Database:
                 ref_kop = int(
                     self.conn.execute("SELECT COALESCE(SUM(amount_kop), 0) FROM refunds WHERE request_id=?", (req_id,)).fetchone()[0]
                 )
-                avail_kop = paid_kop - acc_kop - ref_kop - pend_kop
+                avail_kop = row["approved_kop"] - acc_kop - ref_kop - pend_kop
                 if avail_kop <= 0:
                     raise ValueError("За цією заявкою зараз немає доступної суми для звітування.")
                 if amount_kop <= 0 or amount_kop > avail_kop:
@@ -1136,9 +1154,9 @@ class Database:
                 raise
             return self.get_request(req_id)  # type: ignore[return-value]
 
-    def build_snapshot(self, viewer=None) -> dict[str, Any]:
-        reqs = self.list_requests(None if viewer and viewer.get("tester") else viewer)
-        projects = self.list_projects()
+    def build_snapshot(self, viewer=None, ids=None) -> dict[str, Any]:
+        reqs = self.list_requests(None if viewer and viewer.get("tester") else viewer, ids, archive=True)
+        projects = v23.projects(self,viewer or {})
         users = [viewer] if viewer else self.list_users(only_active=False)
 
         directory_map: dict[str, str] = {}
@@ -1158,7 +1176,7 @@ class Database:
                 "person": str(r["person"]),
                 "own": bool(viewer and viewer.get("tg_id")==r["person_tg_id"]),
                 "title": str(r["title"]),
-                "category": "Роботи",
+                "category": r["category"],
                 "amount": kop_to_float(int(r["amount_kop"])),
                 "approved": kop_to_float(int(r["approved_kop"])),
                 "stage": r["stage"],
@@ -1224,6 +1242,7 @@ class Database:
                 req_obj["unit"] = r["unit"]
             if r["quantity"] is not None:
                 req_obj["quantity"] = float(r["quantity"])
+            v23.enrich(self,req_obj)
             out_reqs.append(req_obj)
 
         return {
@@ -1232,10 +1251,7 @@ class Database:
             "createdAt": now_utc_iso(),
             "requests": out_reqs,
             "directory": directory,
-            "projects": [
-                {"name": p["name"], "addedBy": p["added_by"], "date": p["created_at"]}
-                for p in projects
-            ],
+            "projects": projects,
         }
 
     def backup_to_disk(self) -> tuple[Path, Path]:
@@ -1850,10 +1866,10 @@ class BudKontrolBot:
                 self.send(tid,label+card,reply_markup=back)
                 return
         with db.lock:
-            count = db.conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+            count = db.conn.execute("SELECT COUNT(*) FROM requests WHERE NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT))").fetchone()[0]
             last = max(0,(count-1)//8)
             page = min(number,last)
-            items = db.conn.execute("SELECT id,person,title,amount_kop FROM requests ORDER BY id DESC LIMIT 8 OFFSET ?", (page*8,)).fetchall()
+            items = db.conn.execute("SELECT id,person,title,amount_kop FROM requests WHERE NOT EXISTS (SELECT 1 FROM meta WHERE key='cancel:' || CAST(requests.id AS TEXT)) ORDER BY id DESC LIMIT 8 OFFSET ?", (page*8,)).fetchall()
         rows = [[(("🔵" if live else "🟥")+f" №{r['id']} · {r['person'][:16]} · {r['title'][:19]} · {fmt_money(r['amount_kop'])}",f"{prefix}:open:{r['id']}")] for r in items]
         nav = []
         if page: nav.append(("←", f"{prefix}:list:{page-1}"))
@@ -2213,7 +2229,7 @@ class BudKontrolBot:
                 (f"💵 Оплатити {fmt_money(r['due_kop'])}", f"pay:full:{r['id']}"),
                 ("✏️ Частково", f"pay:part:{r['id']}"),
             ])
-        if role == "accountant" and r["available_kop"] > 0:
+        if role == "accountant" and r["refundable_kop"] > 0:
             rows.append([("↩️ Записати повернення", f"ref:new:{r['id']}")])
         if r["payments"] or r["reports"] or r["refunds"]:
             rows.append([("🧾 Оплати / звіти / фото", f"req:ops:{r['id']}")])
@@ -2306,7 +2322,7 @@ class BudKontrolBot:
             self.send(chat_id, card, reply_markup=kb)
 
     def show_refunds_queue(self, chat_id: int, user: dict[str, Any]) -> None:
-        reqs = [r for r in self.db.list_requests(user) if r["available_kop"] > 0]
+        reqs = [r for r in self.db.list_requests(user) if r["refundable_kop"] > 0]
         if not reqs:
             self.send(chat_id, "Немає заявок із вільним залишком для повернення коштів.")
             return
@@ -2315,7 +2331,7 @@ class BudKontrolBot:
             card = (
                 f"<b>№{r['id']}</b> · {esc(r['project'])}\n"
                 f"👷 {esc(r['person'])} · Отримав: {fmt_money(r['paid_kop'])} · Відзвітував: {fmt_money(r['reported_kop'])}\n"
-                f"Доступно до повернення: <b>{fmt_money(r['available_kop'])}</b>"
+                f"Доступно до повернення: <b>{fmt_money(r['refundable_kop'])}</b>"
             )
             self.send(chat_id, card, reply_markup=ikb([[("↩️ Записати повернення", f"ref:new:{r['id']}"), ("🔎 Деталі", f"req:view:{r['id']}")]]))
 
@@ -2356,7 +2372,7 @@ class BudKontrolBot:
     # -- Об’єкти, команда, експорт, бекапи ----------------------------------
 
     def show_projects(self, chat_id: int, user: dict[str, Any]) -> None:
-        projects = self.db.list_projects()
+        projects = [x for x in self.db.list_projects() if v23.allowed(self.db,x["name"],user)]
         reqs = self.db.list_requests(user)
         lines = [f"<b>🏗 Об’єкти будівництва</b> ({len(projects)} шт.)", ""]
         for i, p in enumerate(projects, 1):
@@ -2452,7 +2468,7 @@ class BudKontrolBot:
                 ]),
             )
             return
-        projects = self.db.list_projects()
+        projects = [x for x in self.db.list_projects() if v23.allowed(self.db,x["name"],user)]
         if not projects:
             self.send(chat_id, "Список об’єктів порожній. Попросіть керівника або ПТО додати об’єкт.")
             return
@@ -2834,7 +2850,8 @@ class BudKontrolBot:
         # -- Додати об’єкт --
         if flow == "proj_add":
             try:
-                p = self.db.add_project(text, f"{user['full_name']} · {ROLE_LABELS[user['role']]}")
+                v23.transact(self.db,user,dict(name=text,engineer="Обидва"),True)
+                p = {"name":" ".join(text.split())}
             except ValueError as e:
                 self.send(chat_id, f"⚠️ {esc(e)}")
                 return
@@ -3094,7 +3111,7 @@ class BudKontrolBot:
             sdata = state["data"]
             if data.startswith("newr:proj:"):
                 proj = self.db.get_project_by_id(int(data.split(":")[2]))
-                if not proj:
+                if not proj or not v23.allowed(self.db,proj["name"],user):
                     self.answer_cb(cb_id, "Об’єкт не знайдено", alert=True)
                     return
                 sdata["project"] = proj["name"]
@@ -3243,12 +3260,12 @@ class BudKontrolBot:
             if act == "new":
                 rid = int(parts[2])
                 req = self.db.get_request(rid)
-                if not req or req["available_kop"] <= 0:
+                if not req or req["refundable_kop"] <= 0:
                     self.answer_cb(cb_id, "Немає доступного залишку", alert=True)
                     return
-                self.db.set_state(tid, "ref", "amount", {"req_id": rid, "max_kop": req["available_kop"]})
+                self.db.set_state(tid, "ref", "amount", {"req_id": rid, "max_kop": req["refundable_kop"]})
                 self.answer_cb(cb_id)
-                self.send(chat_id, f"Введіть суму повернення по заявці №{rid} (до {fmt_money(req['available_kop'])}):")
+                self.send(chat_id, f"Введіть суму повернення по заявці №{rid} (до {fmt_money(req['refundable_kop'])}):")
             elif act == "skipnote":
                 if not state or state["flow"] != "ref":
                     self.answer_cb(cb_id, "Чернетка застаріла", alert=True)

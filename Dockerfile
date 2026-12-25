@@ -1,4 +1,7 @@
-FROM python:3.12-slim
+FROM node:24-bookworm-slim AS node
+FROM python:3.12-slim-bookworm
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libatomic1 && rm -rf /var/lib/apt/lists/* && node --version
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
@@ -12,7 +15,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-COPY bot.py api_server.py run_all.py storage.py schema.sql ./
+COPY bot.py api_server.py run_all.py storage.py schema.sql v23.py rules.mjs ./
 COPY site ./site
 COPY webapp ./webapp
 
