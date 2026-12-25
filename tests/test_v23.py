@@ -3,18 +3,18 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 import urllib.request as http, urllib.error,threading
 tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_STORAGE='sqlite')
+os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,BK_STORAGE='sqlite')
 os.environ.pop('DATABASE_URL',None)
-from backend import settings, server as api
-from backend.domain import today_kyiv
-from backend.database import Database
-from telegram_bot.main import BudKontrolBot
-db=api.get_database()
+from app.common.dates import today_kyiv
+from app.core.config import settings
+from app.core.deps import get_live_services, get_training_services
+from app.main import RequestHandler
+db=get_live_services()
 tokens={}
 for i,r in enumerate(['foreman','pto','accountant','manager','foreman'],1):
- db.upsert_user(i,'','Tester'+str(i),r,'Саша' if i==1 else 'Олег')
- tokens[i]=db.web_token(i,'session')
-srv=ThreadingHTTPServer(('127.0.0.1',0),api.BudKontrolHandler)
+ db.user_repo.upsert(i,'','Tester'+str(i),r,'Саша' if i==1 else 'Олег')
+ tokens[i]=db.auth.create_token(i,'session')
+srv=ThreadingHTTPServer(('127.0.0.1',0),RequestHandler)
 threading.Thread(target=srv.serve_forever,daemon=True).start()
 base='http://127.0.0.1:'+str(srv.server_port)
 def call(uid,body=None,path='operation',expect=200):
@@ -60,11 +60,11 @@ action(3,rid,'post1c',reportId=pid,reference='   ',expect=400)
 action(3,rid,'post1c',reportId=pid,reference='  Д-125  ')
 assert read(rid)['reports'][0]['posting']['reference']=='Д-125'
 action(3,rid,'pay',amount=50,method='Готівка',date=today)
-assert db.get_request(rid)['paid_kop']==5000
+assert db.requests.get(rid)['paid_kop']==5000
 rid2=call(1,dict(work,clientId='b'))['id']
 action(2,rid2,'approve',amount=150)
 action(2,rid,'transferReport',reportId=pid,reason='test',targets=[dict(id=rid2,version=read(rid2)['version'],amount=100)])
-assert db.get_request(rid2)['reported_kop']==10000 and db.get_request(rid)['reported_kop']==0
+assert db.requests.get(rid2)['reported_kop']==10000 and db.requests.get(rid)['reported_kop']==0
 action(3,rid,'correct1c',correctionId=read(rid)['corrections'][0]['id'])
 raw='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 photo_request=call(1,dict(work,clientId='photos',_uploads=[dict(name='test.png',data=raw),dict(name='keep.png',data=raw)]))['id']
@@ -73,7 +73,7 @@ photo_path=f'file?id={photo_request}&key={key}'
 assert call(1,path=photo_path)==base64.b64decode(raw)
 action(2,photo_request,'return',note='Замініть фото')
 assert call(1,path=photo_path)==base64.b64decode(raw)
-assert any(n['uid']==1 and n['text']==f"БудКонтроль · №{photo_request}\n🔴 ❗ Заявку повернуто на доопрацювання" for n in (json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'")))
+assert any(n['uid']==1 and n['text']==f"БудКонтроль · №{photo_request}\n🔴 ❗ Заявку повернуто на доопрацювання" for n in (json.loads(row[0]) for row in db.db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'")))
 edit=dict(work,action='edit',id=photo_request,version=read(photo_request)['version'])
 call(1,dict(edit,removePhotos=['unknown']),expect=400)
 call(1,dict(edit,removePhotos=[key]))
@@ -100,7 +100,7 @@ for kind in ['car','materials','generator']:
  assert read(rid)['posting']['reference']=='нема'
  action(3,rid,'post1c',reportId='receipt',expect=409)
  action(3,rid,'pay',amount=500,method='Готівка',date=today)
- assert db.get_request(rid)['outstanding_kop']==0
+ assert db.requests.get(rid)['outstanding_kop']==0
 rid=call(1,dict(work,clientId='cancel'))['id']
 action(1,rid,'cancelRequest',expect=400)
 action(1,rid,'cancelRequest',confirmed=True)
@@ -108,11 +108,11 @@ assert read(rid)['restoreUntil']
 action(3,rid,'restoreRequest',expect=403)
 action(5,rid,'restoreRequest',expect=404)
 action(1,rid,'restoreRequest')
-assert db.get_request(rid)['stage']=='new'
+assert db.requests.get(rid)['stage']=='new'
 action(1,rid,'restoreRequest',expect=409)
 action(1,rid,'cancelRequest',confirmed=True)
-assert not db.get_request(rid)
-notices=[json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'").fetchall()]
+assert not db.requests.get(rid)
+notices=[json.loads(row[0]) for row in db.db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'").fetchall()]
 assert any(n["uid"]==1 and "оплату" in n["text"] for n in notices)
 assert any(n["uid"]==2 and "чеки" in n["text"] for n in notices)
 assert any(n["uid"]==3 and "погоджено" in n["text"] for n in notices)
@@ -123,12 +123,12 @@ assert any('🟡 Звіт очікує погодження' in n['text'] for n 
 assert any('🟢 Звіт погоджено' in n['text'] for n in notices)
 from telegram_bot.delivery import NotificationDelivery
 delivery=NotificationDelivery()
-delivery.db=db
+delivery.services=db
 assert delivery.owns_request(1,rid) and not delivery.owns_request(5,rid)
 import subprocess
 subprocess.run(["node","tests/test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
 settings.OFFICE_ADMINS={"7":"Example"}
-tokens[7]=db.web_token(7,'session')
+tokens[7]=db.auth.create_token(7,'session')
 assert call(1,path='office')['contacts'][0]['id']=='7'
 call(7,dict(name='Admin site',engineer='Саша'),'project')
 call(7,dict(action='assign',name='Admin site',engineer='Олег'),'project')
@@ -136,35 +136,34 @@ rid=call(1,dict(work,clientId='admin-test'))['id']
 action(7,rid,'ptoEdit',reason='fix',project='A',executor='Changed',workItems=work['workItems'])
 action(7,rid,'approve',amount=150)
 action(7,rid,'pay',amount=50,method='Готівка',date=today)
-assert db.get_request(rid)['paid_kop']==5000
+assert db.requests.get(rid)['paid_kop']==5000
 assert read(rid)['history'][-1]['role']=='Адміністратор'
 action(1,rid,'cancelRequest',expect=403)
 action(3,rid,'cancelRequest',expect=403)
 action(7,rid,'cancelRequest',confirmed=True)
-assert not db.get_request(rid) and read(rid)['payments'][0]['amount']==50
+assert not db.requests.get(rid) and read(rid)['payments'][0]['amount']==50
 assert read(rid)['history'][-1]['role']=='Адміністратор'
-assert any('Видалив: ' in row[0] and 'Заявку подав: Tester1' in row[0] for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'"))
+assert any('Видалив: ' in row[0] and 'Заявку подав: Tester1' in row[0] for row in db.db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'"))
 action(1,rid,'restoreRequest',expect=403)
 action(2,rid,'restoreRequest')
-assert db.get_request(rid)['paid_kop']==5000 and len(read(rid)['payments'])==1
+assert db.requests.get(rid)['paid_kop']==5000 and len(read(rid)['payments'])==1
 assert read(rid)['stage']=='approved'
 rid=call(1,dict(work,clientId='pto-cancel'))['id']
 action(5,rid,'cancelRequest',expect=404)
 action(2,rid,'approve',amount=150)
 action(2,rid,'cancelRequest',confirmed=True)
-assert not db.get_request(rid) and read(rid)['stage']=='cancelled'
-from backend import operations
+assert not db.requests.get(rid) and read(rid)['stage']=='cancelled'
 key='v23:'+str(rid)
-extra=operations.get(db,key)
+extra=db.meta.get(key)
 extra['cancelledAt']=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=7)).isoformat()
-operations.put(db,key,extra)
+db.meta.put(key,extra)
 assert not read(rid)['restoreUntil']
 action(7,rid,'restoreRequest',expect=409)
-assert not db.get_request(rid)
+assert not db.requests.get(rid)
 if os.getenv("UI_CHECK"):
  import subprocess
  settings.OFFICE_ADMINS={"7":"Example"}
- db.training_db().add_project("Example","Test")
- subprocess.run(["node","tests/browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_CODE=db.web_token(7)))
+ get_training_services().projects.add("Example","Test")
+ subprocess.run(["node","tests/browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_CODE=db.auth.create_token(7)))
 srv.shutdown()
 print("PASS v23")

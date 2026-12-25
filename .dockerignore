@@ -1,4 +1,8 @@
-.env
+**/.env
+**/.venv
+**/__pycache__
+**/.ruff_cache
+**/*.db*
 data
-__pycache__
-*.db*
+.git
+backend/app/scripts/dev_*.py

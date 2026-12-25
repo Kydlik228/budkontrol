@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from backend import operations
-from backend import settings
-from backend.settings import log
+from app.core.config import settings
+from app.core.logging import log
 from telegram_bot.client import (
     TelegramError,
     silent_delivery,
@@ -23,16 +22,16 @@ class NotificationDelivery:
                     if profile.get('id') != int(uid) or profile.get('type') != 'private':
                         continue
                     name = profile.get("username") or ""
-                    with self.db.lock:
-                        operations.put(self.db, "contact:"+uid, dict(username=name, updated=time.time()))
+                    with self.services.db.lock:
+                        self.services.meta.put("contact:"+uid, dict(username=name, updated=time.time()))
                 except Exception:
                     log.warning("Не вдалося оновити контакт адміністратора")
             self.stop_event.wait(3600)
 
     def owns_request(self, tid, rid):
         # Deleted requests are hidden by get_request, but still have an owner.
-        with self.db.lock:
-            row = self.db.conn.execute(
+        with self.services.db.lock:
+            row = self.services.db.conn.execute(
                 "SELECT person_tg_id FROM requests WHERE id=?", (rid,)
             ).fetchone()
             return bool(row and row[0] == tid)
@@ -40,12 +39,12 @@ class NotificationDelivery:
     def notifications(self):
         while not self.stop_event.wait(3):
             try:
-                with self.db.lock:
-                    rows = self.db.conn.execute("SELECT key,value FROM meta WHERE key LIKE 'notice:%' ORDER BY key LIMIT 25").fetchall()
+                with self.services.db.lock:
+                    rows = self.services.db.conn.execute("SELECT key,value FROM meta WHERE key LIKE 'notice:%' ORDER BY key LIMIT 25").fetchall()
                 for key, value in [(row[0], row[1]) for row in rows]:
                     n = json.loads(value)
                     tid = n["uid"]
-                    u = self.db.get_user(tid)
+                    u = self.services.user_repo.get(tid)
                     if u and ((u["active"] and u["role"] == n["role"]) or n["role"] == "blocked" and not u["active"]):
                         if not n.get("own") or self.owns_request(tid, n["id"]):
                             try:
@@ -53,8 +52,8 @@ class NotificationDelivery:
                             except TelegramError as e:
                                 if e.code not in (400, 403):
                                     raise
-                    with self.db.lock:
-                        self.db.conn.execute('DELETE FROM meta WHERE key=?', (key,))
+                    with self.services.db.lock:
+                        self.services.db.conn.execute('DELETE FROM meta WHERE key=?', (key,))
             except Exception:
                 log.warning("Повторна спроба доставки сповіщень")
                 self.stop_event.wait(10)

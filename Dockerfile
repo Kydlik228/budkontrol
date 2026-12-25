@@ -12,8 +12,9 @@ ENV PYTHONUNBUFFERED=1 \
     WEB_HOST=0.0.0.0 \
     WEB_PORT=8080
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/pyproject.toml backend/poetry.lock ./backend/
+RUN pip install --no-cache-dir "poetry==2.2.1" \
+    && POETRY_VIRTUALENVS_CREATE=false poetry -P backend install --only main --no-interaction --no-ansi --no-cache
 COPY run_all.py ./
 COPY frontend/ ./frontend/
 COPY backend/ ./backend/

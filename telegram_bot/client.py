@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from backend.domain import _kyiv_tz
+from app.common.dates import kyiv_tz
 from datetime import datetime, timedelta, timezone
 from typing import Any
 import json
@@ -70,4 +70,4 @@ def rkb(rows: list[list[str]]) -> dict[str, Any]:
 
 def silent_delivery(now=None):
     now = now or datetime.now(timezone.utc)
-    return not 9 <= now.astimezone(_kyiv_tz(now)).hour < 18
+    return not 9 <= now.astimezone(kyiv_tz(now)).hour < 18

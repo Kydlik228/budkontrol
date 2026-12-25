@@ -2,23 +2,17 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 
-if not exist ".env" (
-    copy ".env.example" ".env" >nul
+if not exist "backend\.env" (
+    copy "backend\.env.example" "backend\.env" >nul
     echo.
-    echo [!] Створено файл .env — впишіть BOT_TOKEN від @BotFather і запустіть start_all.bat ще раз.
+    echo [!] Створено файл backend\.env — впишіть BOT_TOKEN від @BotFather і запустіть start_all.bat ще раз.
     echo.
     pause
     exit /b 1
 )
 
-where py >nul 2>nul
-if %errorlevel%==0 (
-    py run_all.py
-    goto :end
-)
+poetry -P backend install
+poetry -P backend run python run_all.py
 
-python run_all.py
-
-:end
 echo.
 pause

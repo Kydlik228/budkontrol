@@ -1,8 +1,8 @@
 .env*
 !.env.example
-data/
-uploads/
-backups/
+/data/
+/uploads/
+/backups/
 *.db*
 *.sqlite*
 *.log
@@ -15,4 +15,5 @@ backups/
 *pin.txt
 __pycache__/
 .venv/
+.ruff_cache/
 .DS_Store
