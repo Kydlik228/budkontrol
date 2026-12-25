@@ -76,3 +76,6 @@ body.training #role{color:#991b1b;border:1px solid #dc2626!important;background:
 body.training #registerMode:not([hidden]){background:#fff1f2;color:#991b1b;border-color:#fecaca}
 #switchRegister{border-color:currentColor;color:#194b86;background:#fff}
 #registerMode[data-live=true] #switchRegister{color:#991b1b}
+.staff-row{display:grid;grid-template-columns:1fr 1.3fr minmax(130px,auto);align-items:center;gap:12px;padding:14px;border-bottom:1px solid #e1e7ef;overflow-wrap:anywhere}
+.staff-row small{color:#64748b}
+@media(max-width:700px){.staff-row{grid-template-columns:1fr;gap:7px}.staff-row .btn{width:100%}}

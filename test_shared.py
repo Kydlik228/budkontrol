@@ -115,6 +115,19 @@ for session in (tester,guest,extra):
     denied(lambda:call("requests",dict(object_name="A",items="B",amount=1),session,"administrator"))
     assert {r["title"] for r in call("office",t=session,role="pto")["requests"]}=={"Paint","Sandbox"}
 denied(lambda:call("office",t=f,role="administrator"))
+assert len([p for p in live["staff"] if p["admin"]])==3
+assert "staff" not in call("office",t=guest,role="manager")
+d.upsert_user(8,"","Eight","pending")
+change=dict(action="staff",id=8,oldRole="pending",oldEngineer="",newRole="foreman",engineer="Олег")
+denied(lambda:call("action",change,guest,"manager"))
+call("action",change,guest,"administrator")
+assert d.get_user(8)["engineer"]=="Олег"
+eight=login(8)
+call("action",dict(change,oldRole="foreman",oldEngineer="Олег",newRole="blocked"),extra,"administrator")
+assert not d.web_user(eight) and not d.get_user(8)["active"]
+call("action",dict(change,oldRole="blocked",newRole="pto"),tester,"administrator")
+assert d.get_user(8)["role"]=="pto" and d.get_user(8)["active"]
+subprocess.run(['node','test_ui.cjs',base,extra],check=True,env=dict(os.environ,UI_ROLE='administrator'))
 def live_cb(uid):
     b.handle_callback({"id":"cb","from":{"id":uid},"message":{"chat":{"type":"private","id":uid}},"data":"office:list:0"})
 live_cb(7)

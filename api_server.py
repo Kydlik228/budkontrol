@@ -69,6 +69,49 @@ TEST_ROLES = {"foreman","manager","pto","accountant","engineerS","engineerO"}
 
 
 
+def staff_list(db):
+    result = []
+    for row in db.list_users(only_active=False):
+        tid = row["tg_id"]
+        admin = bk_bot.is_office_admin(tid, TEST_ID)
+        result.append(dict(id=tid, name=row["full_name"], role=row["role"], engineer=row["engineer"],
+                           requested=row["requested_role"], admin=admin, locked=admin or tid in bk_bot.ADMIN_IDS))
+    seen = {str(person["id"]) for person in result}
+    for key,name in bk_bot.OFFICE_ADMINS.items():
+        uid = TEST_ID if key=="primary" else key
+        if uid.isdigit() and uid not in seen:
+            result.append(dict(id=int(uid),name=name,role="",engineer="",requested="",admin=True,locked=True))
+    return result
+
+
+def change_staff(db, actor, data):
+    tid = int(data["id"])
+    role = data["newRole"]
+    if actor["role"]!="administrator" or not actor.get("office_admin") or actor.get("tester"):
+        raise ValueError("Недостатньо прав")
+    if tid == actor["tg_id"] or tid in bk_bot.ADMIN_IDS or bk_bot.is_office_admin(tid, TEST_ID):
+        raise ValueError("Цей обліковий запис захищений")
+    if role not in (*TEST_ROLES, "blocked"):
+        raise ValueError("Невідома роль")
+    engineer = data.get("engineer") if role=="foreman" else bk_bot.engineer_for_role(role) or ""
+    if role=="foreman" and engineer not in bk_bot.ENGINEERS:
+        raise ValueError("Виберіть головного інженера")
+    with db.lock:
+        db._begin()
+        try:
+            changed = db.conn.execute(
+                "UPDATE users SET role=?,engineer=?,active=?,requested_role='' WHERE tg_id=? AND role=? AND engineer=?",
+                (role,engineer,int(role!="blocked"),tid,data["oldRole"],data["oldEngineer"]))
+            if changed.rowcount != 1:
+                raise ValueError("Дані змінилися. Оновіть сторінку.")
+            db.conn.execute("DELETE FROM web_access WHERE uid=?", (tid,))
+            db.conn.execute("DELETE FROM user_states WHERE tg_id=?", (tid,))
+            db._commit()
+        except Exception:
+            db._rollback()
+            raise
+
+
 def office_db(user):
     if user.get("tester"):
         return get_database().training_db()
@@ -331,7 +374,10 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             db=office_db(u)
             with db.lock:
                 db.conn.execute("BEGIN")
-                try: result=db.build_snapshot(u)
+                try:
+                    result=db.build_snapshot(u)
+                    if u["role"]=="administrator" and u.get("office_admin"):
+                        result["staff"]=staff_list(db)
                 finally: db.conn.rollback()
             self.send_json(200,dict(result,user=_public_user(u)))
             return
@@ -433,7 +479,8 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                     role=u["role"]
                     i=int(b.get("id",0))
                     note=str(b.get("note",""))
-                    if a=="project" and role in ("manager","pto","engineerS","engineerO"): db.add_project(b["name"],u["full_name"])
+                    if a=="staff" and role=="administrator" and u.get("office_admin"): change_staff(db,u,b)
+                    elif a=="project" and role in ("manager","pto","engineerS","engineerO"): db.add_project(b["name"],u["full_name"])
                     elif a=="approve" and role=="pto": db.approve_request(i,u,to_kop(b["amount"]),note)
                     elif a=="return" and role=="pto": db.return_request(i,u,note)
                     elif a in ("acceptReport","rejectReport") and role=="pto": db.review_report(i,b["pid"],u,a=="acceptReport",note)
@@ -546,7 +593,8 @@ def main() -> None:
     TEST_ID = bk_bot.resolve_tester(get_database())
     if TEST_ID or bk_bot.TRAINING_ACCOUNTS:
         get_database().training_db()
-    print("Office admin profiles:", len(bk_bot.OFFICE_ADMINS),flush=True)
+    admins = [p for p in staff_list(get_database()) if p["admin"]]
+    print("Office admin profiles:", len(admins), "blocked:", sum(p["role"]=="blocked" for p in admins),flush=True)
     print("Additional training profiles:", len(bk_bot.TRAINING_ACCOUNTS), flush=True)
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
