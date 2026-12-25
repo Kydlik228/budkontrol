@@ -166,6 +166,8 @@ def notify_request(db,u,p,rid):
     label,role=topics[action]
     owner=db.conn.execute("SELECT person_tg_id FROM requests WHERE id=?",(rid,)).fetchone()[0]
     text=f"БудКонтроль · №{rid}\n{label}"
+    if action=="return":
+        text=f"❗ Заявку №{rid} повернуто на доопрацювання\nКоментар ПТО: {p['note'].strip()}"
     if role:
         for tid in db.notify_targets({role}):notice(db,tid,role,text)
     if owner and owner!=u["tg_id"]:

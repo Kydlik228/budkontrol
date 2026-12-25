@@ -52,12 +52,30 @@ action(2,rid,'transferReport',reportId=pid,reason='test',targets=[dict(id=rid2,v
 assert db.get_request(rid2)['reported_kop']==10000 and db.get_request(rid)['reported_kop']==0
 action(3,rid,'correct1c',correctionId=read(rid)['corrections'][0]['id'])
 raw='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+photo_request=call(1,dict(work,clientId='photos',_uploads=[dict(name='test.png',data=raw),dict(name='keep.png',data=raw)]))['id']
+key=read(photo_request)['attachments'][0]['key']
+photo_path=f'file?id={photo_request}&key={key}'
+assert call(1,path=photo_path)==base64.b64decode(raw)
+action(2,photo_request,'return',note='Замініть фото')
+assert call(1,path=photo_path)==base64.b64decode(raw)
+assert any(n['uid']==1 and '❗' in n['text'] and 'Замініть фото' in n['text'] for n in (json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'")))
+edit=dict(work,action='edit',id=photo_request,version=read(photo_request)['version'])
+call(1,dict(edit,removePhotos=['unknown']),expect=400)
+call(1,dict(edit,removePhotos=[key]))
+call(1,path=photo_path,expect=404)
+assert read(photo_request)['files']==['keep.png']
 for kind in ['car','materials','generator']:
  rid=call(1,dict(action='newReceipt',receiptType=kind,clientId=kind,project='A',receiptItems=[dict(amount=500,fileIndex=0)],due=today,_uploads=[dict(name='img.png',data=raw)]))['id']
  key=read(rid)['receipts'][0]['photo']['key']
  path=f'file?id={rid}&key={key}'
  assert call(2,path=path)==base64.b64decode(raw)
  call(5,path=path,expect=404)
+ if kind=='car':
+  action(2,rid,'return',note='Нечіткий чек')
+  assert call(1,path=path)==base64.b64decode(raw)
+  action(1,rid,'editReceipt',receiptType=kind,project='A',due=today,receiptItems=[dict(amount=500,fileIndex=0)],_uploads=[dict(name='updated.png',data=raw)])
+  call(1,path=path,expect=404)
+  assert read(rid)['receipts'][0]['photo']['name']=='updated.png'
  action(2,rid,'approve',amount=400,expect=400)
  action(2,rid,'approve',amount=500)
  action(3,rid,'post1c',reportId='receipt',expect=400)

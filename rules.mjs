@@ -155,6 +155,15 @@ async function operation(env,u,p,uploads){
  }else if(a==='editReceipt'&&editableDraft&&r.kind==='receipt'){
   const wasReturned=r.stage==='returned',oldAmount=r.amount;const fields=await applyReceiptFields(env,u,p,uploads,r),archive=[...(r.archivedAttachments||[]),...(r.attachments||[]).filter(f=>!fields.attachments.some(x=>x.key===f.key))];(r.revisions??=[]).push({date:now(),actor:actorName(u),reason:'Редагування прорабом до погодження',before:{project:r.project,amount:r.amount,description:r.description,receipts:r.receipts,receiptType:r.receiptType,note:r.note}});Object.assign(r,fields,{stage:'new',note:'',archivedAttachments:archive});audit(r,u,(wasReturned?'Повторно подано відшкодування чеків на ':'Відшкодування відредаговано до погодження: '+money(oldAmount)+' → ')+money(r.amount));
  }else if(a==='edit'&&editableDraft&&r.kind!=='receipt'){
+  const keys=p.removePhotos??[],prior=r.attachments||[];
+  if(!Array.isArray(keys)||keys.some(k=>!prior.some(f=>f.imageType&&f.key===k)))fail(400,'Перевірте фото для видалення.');
+  const removed=prior.filter(f=>keys.includes(f.key));
+  if(removed.length){
+   r.archivedAttachments=[...(r.archivedAttachments||[]),...removed];
+   r.attachments=prior.filter(f=>!keys.includes(f.key));
+   r.files=r.files.filter(name=>!removed.some(f=>f.name===name)||r.attachments.some(f=>f.name===name));
+   audit(r,u,'Вилучено фото із заявки: '+removed.length);
+  }
   const wasReturned=r.stage==='returned',oldAmount=r.amount,fields=await applyFields(env,u,p,r);(r.revisions??=[]).push({date:now(),actor:actorName(u),reason:'Редагування прорабом до погодження',before:{project:r.project,amount:r.amount,workItems:r.workItems,executor:r.executor,description:r.description,due:r.due,note:r.note,workFlags:r.workFlags}});Object.assign(r,fields,{stage:'new',note:'',workFlags:[],files:[...r.files,...uploads.map(x=>x.name)],attachments:[...(r.attachments||[]),...uploads]});audit(r,u,wasReturned?'Повторно подано заявку':'Заявку відредаговано до погодження: '+money(oldAmount)+' → '+money(r.amount));
  }else if(a==='approve'&&['administrator','pto'].includes(u.role)&&r.stage==='new'){
   r.approved=amount(p.amount,cents(r.amount));if(r.kind==='receipt'&&r.approved!==r.amount)fail(400,'Відшкодування погоджується на повну суму чеків. Якщо суми не збігаються, поверніть заявку.');const flags=reviewWorkFlags(r,p,note);r.stage='approved';r.review=now();r.note=note;audit(r,u,'Погоджено '+money(r.approved)+flags+(note?' · Коментар: '+note:''));if(r.kind==='receipt')audit(r,u,'Автоматично відзвітовано '+money(r.approved)+' за чеками; передано в бухгалтерію для проведення в 1С.');
