@@ -459,25 +459,32 @@ async function documentBlob(url){
  return response.blob()
 }
 document.addEventListener('click',async e=>{
- const link=e.target.closest('a[href^="/api/file?"]');if(!link)return;
+ const link=e.target.closest('a[href^="/api/file?"]');
+ const local=e.target.closest('[data-previews] img,.receipt-file-state img');
+ if(!link&&!local)return;
  e.preventDefault();
  const viewer=document.createElement('dialog');
- viewer.style.cssText='max-width:96vw;padding:10px;border:0;border-radius:12px';
- viewer.innerHTML='<button class="btn" type="button">Закрити</button><p>Завантаження…</p>';
- document.body.append(viewer);viewer.showModal();
+ viewer.className='photo-screen';
+ viewer.setAttribute('aria-label','Перегляд фото');
+ viewer.innerHTML='<div class="photo-canvas"><p role="status">Завантаження…</p></div><button type="button" autofocus><span aria-hidden="true">×</span> Закрити</button>';
+ const pane=viewer.querySelector('.photo-canvas');
+ let objectUrl;
  viewer.querySelector('button').onclick=()=>viewer.close();
- viewer.onclose=()=>viewer.remove();
+ viewer.onclose=()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);viewer.remove()};
+ document.body.append(viewer);viewer.showModal();
  try{
-  const blob=await documentBlob(link.href);
+  const blob=link?await documentBlob(link.href):null;
   if(!viewer.open)return;
-  if(blob.type.startsWith('image/')){
-   const img=document.createElement('img'),url=URL.createObjectURL(blob);
-   img.style.cssText='display:block;max-width:90vw;max-height:80vh;object-fit:contain';
-   img.alt='Фото';img.src=url;
-   viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove()};
-   viewer.querySelector('p').replaceWith(img);
-  }else{viewer.close();fileDownload(blob,link.textContent.trim()||'Документ')}
- }catch(err){viewer.close();notify(err.message)}
+  if(blob&&!blob.type.startsWith('image/')){
+   viewer.close();fileDownload(blob,link.textContent.trim()||'Документ');return
+  }
+  const img=document.createElement('img');
+  img.alt='Фото';
+  img.onerror=()=>{pane.textContent='Не вдалося відкрити фото.'};
+  img.onload=()=>pane.replaceChildren(img);
+  img.onclick=()=>{pane.classList.toggle('zoom');pane.scrollTo((pane.scrollWidth-pane.clientWidth)/2,(pane.scrollHeight-pane.clientHeight)/2)};
+  img.src=blob?(objectUrl=URL.createObjectURL(blob)):local.src;
+ }catch(err){if(viewer.open)pane.textContent=err.message}
 });
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
  for(const img of document.querySelectorAll('img[data-private]')){
