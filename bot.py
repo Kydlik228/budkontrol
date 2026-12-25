@@ -412,6 +412,27 @@ def parse_work_lines(text: str) -> list[dict[str, Any]]:
 # Спільне сховище даних
 # ---------------------------------------------------------------------------
 
+def resolve_tester(db):
+    TEST_ID = os.getenv("BK_TEST_TG_ID","").strip()
+    name = os.getenv("BK_TEST_NAME", "").strip().casefold()
+    if not name or TEST_ID:
+        return TEST_ID
+    key = "training_uid:" + name
+    with db.lock:
+        row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        if not row:
+            matches = [u for u in db.list_users(only_active=False)
+                       if u["full_name"].strip().casefold() == name]
+            uid = str(matches[0]["tg_id"]) if len(matches)==1 and matches[0]["active"] and matches[0]["role"] not in ("pending","blocked") else ""
+            db.conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT DO NOTHING", (key,uid))
+            row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        TEST_ID = row[0]
+        print("Training account:", "matched" if TEST_ID else "no unique active match", flush=True)
+
+
+    return TEST_ID
+
+
 class Database:
     def __init__(self, path: Path, *, training=False) -> None:
         self.path = path
@@ -422,6 +443,63 @@ class Database:
         from storage import open_database, open_sqlite
         self.conn = open_sqlite(path) if training else open_database(path)
         self._init_schema()
+
+    def training_db(self):
+        with self.lock:
+            if not hasattr(self, "_training"):
+                shared = Database(self.path.parent / "training-shared.sqlite", training=True)
+                shared.merge_training()
+                self._training = shared
+            return self._training
+
+    def merge_training(self):
+        # Both processes serialize the one-time import on the shared volume.
+        from contextlib import closing
+        self._begin()
+        try:
+            for path in sorted(self.path.parent.glob("training-*.sqlite")):
+                if not path.stem[9:].isdigit():
+                    continue
+                key = "merged:" + path.name
+                if self.conn.execute("SELECT 1 FROM meta WHERE key=?", (key,)).fetchone():
+                    continue
+                with closing(sqlite3.connect(path.resolve().as_uri()+"?mode=ro", uri=True)) as src:
+                    src.row_factory = sqlite3.Row
+                    src.execute("BEGIN")
+                    for project in src.execute("SELECT name,added_by,created_at FROM projects"):
+                        self.conn.execute("INSERT INTO projects(name,added_by,created_at) VALUES(?,?,?) ON CONFLICT(name) DO NOTHING", tuple(project))
+                    def insert(table, record):
+                        names = ",".join(record)
+                        marks = ",".join("?" for _ in record)
+                        self.conn.execute(f"INSERT INTO {table}({names}) VALUES({marks})", tuple(record.values()))
+                    count = 0
+                    for row in src.execute("SELECT * FROM requests ORDER BY id"):
+                        req = dict(row)
+                        old = req["id"]
+                        if self.conn.execute("SELECT 1 FROM requests WHERE id=?", (old,)).fetchone():
+                            req["id"] = self._next_req_id_tx()
+                        insert("requests", req)
+                        report_ids = {}
+                        for table in ("work_items","payments","reports","refunds","attachments","history"):
+                            for item in src.execute(f"SELECT * FROM {table} WHERE request_id=?", (old,)):
+                                child = dict(item)
+                                child["request_id"] = req["id"]
+                                pk = child.pop("id")
+                                if table == "reports":
+                                    child["id"] = secrets.token_hex(12) if self.conn.execute("SELECT 1 FROM reports WHERE id=?", (pk,)).fetchone() else pk
+                                    report_ids[pk] = child["id"]
+                                if table == "attachments" and child["report_id"]:
+                                    child["report_id"] = report_ids[child["report_id"]]
+                                insert(table, child)
+                        if old != req["id"]:
+                            self._add_history_tx(req["id"], "Система", "manager", f"Об’єднання тестових заявок: попередній №{old}")
+                        count += 1
+                    self.conn.execute("INSERT INTO meta(key,value) VALUES(?,?)", (key,str(count)))
+            self._commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        print("Shared training requests:", self.conn.execute("SELECT count(*) FROM requests").fetchone()[0], flush=True)
 
     def web_token(self, uid, kind="code"):
         with self.lock:
@@ -1051,7 +1129,7 @@ class Database:
             return self.get_request(req_id)  # type: ignore[return-value]
 
     def build_snapshot(self, viewer=None) -> dict[str, Any]:
-        reqs = self.list_requests(viewer)
+        reqs = self.list_requests(None if viewer and viewer.get("tester") else viewer)
         projects = self.list_projects()
         users = [viewer] if viewer else self.list_users(only_active=False)
 
@@ -1070,6 +1148,7 @@ class Database:
                 "id": int(r["id"]),
                 "project": str(r["project"]),
                 "person": str(r["person"]),
+                "own": bool(viewer and viewer.get("tg_id")==r["person_tg_id"]),
                 "title": str(r["title"]),
                 "category": "Роботи",
                 "amount": kop_to_float(int(r["amount_kop"])),
@@ -1509,6 +1588,7 @@ def format_request_card(r: dict[str, Any], *, detailed: bool = True) -> str:
 class BudKontrolBot:
     def __init__(self, db: Database, tg: TelegramClient, admin_pin: str) -> None:
         self.db = db
+        self.primary_tester = resolve_tester(db)
         self.tg = tg
         self.admin_pin = admin_pin
         self.stop_event = threading.Event()
@@ -1717,6 +1797,54 @@ class BudKontrolBot:
         elif "message" in upd:
             self.handle_message(upd["message"])
 
+    def training_user(self, tid):
+        uid = str(tid)
+        if uid != self.primary_tester and uid not in TRAINING_ACCOUNTS:
+            return None
+        account = self.db.get_user(tid)
+        if account and (not account["active"] or account["role"] == "blocked"):
+            return None
+        if uid not in TRAINING_ACCOUNTS and (not account or account["role"] == "pending"):
+            return None
+        return dict(tg_id=tid, full_name=account["full_name"] if account else TRAINING_ACCOUNTS[uid],
+                    role="foreman", engineer="Саша")
+
+    def training_menu(self, user, action="list", number=0, draft=""):
+        db = self.db.training_db()
+        tid = user["tg_id"]
+        label = "🟥 <b>ТЕСТ</b> ▧ "
+        back = ikb([[("🟥 Усі тестові заявки","training:list:0")]])
+        if draft:
+            try:
+                project, title, raw = [v.strip() for v in draft.split("|")]
+                if not project or not title or max(len(project),len(title))>120:
+                    raise ValueError
+                price = parse_money_kop(raw)
+            except (ValueError, ArithmeticError):
+                self.send(tid,label+"Приклад: <code>/test Об’єкт | Штукатурка | 1500</code>",reply_markup=back)
+                return
+            req = db.create_request(user, project, user["full_name"], [dict(title=title,unit="посл.",quantity=1,price_kop=price)])
+            action, number = "open", req["id"]
+        if action == "open":
+            req = db.get_request(number)
+            if req:
+                card = format_request_card(req)
+                if len(card)>3700:
+                    card = esc(re.sub("<[^>]+>", "", card)[:700])+"…"
+                self.send(tid,label+card,reply_markup=back)
+                return
+        with db.lock:
+            count = db.conn.execute("SELECT COUNT(*) FROM requests").fetchone()[0]
+            last = max(0,(count-1)//8)
+            page = min(number,last)
+            items = db.conn.execute("SELECT id,person,title,amount_kop FROM requests ORDER BY id DESC LIMIT 8 OFFSET ?", (page*8,)).fetchall()
+        rows = [[(f"🟥 №{r['id']} · {r['person'][:16]} · {r['title'][:19]} · {fmt_money(r['amount_kop'])}",f"training:open:{r['id']}")] for r in items]
+        nav = []
+        if page: nav.append(("←", f"training:list:{page-1}"))
+        nav.append(("Оновити",f"training:list:{page}"))
+        if page<last: nav.append(("→",f"training:list:{page+1}"))
+        self.send(tid,label+f"Спільні заявки · {count} · {page+1}/{last+1}\nНова тестова заявка: <code>/test Об’єкт | Робота | 1500</code>\nВхід на сайт: /site",reply_markup=ikb(rows+[nav]))
+
     def handle_message(self, msg: dict[str, Any]) -> None:
         chat = msg.get("chat") or {}
         if chat.get("type") != "private":
@@ -1728,6 +1856,15 @@ class BudKontrolBot:
         chat_id = int(chat["id"])
         text = (msg.get("text") or "").strip()
 
+        if text in ("/test","/start") or text.startswith("/test "):
+            tester = self.training_user(tid)
+            if tester:
+                self.training_menu(tester, draft=text[6:].strip() if text.startswith("/test ") else "")
+                if text != "/start" or not self.db.get_user(tid):
+                    return
+            elif text != "/start":
+                self.send(chat_id,"Тестовий доступ відсутній.")
+                return
         if text == "/site" and str(tid) in TRAINING_ACCOUNTS:
             account = self.db.get_user(tid)
             if not account or (account["active"] and account["role"] != "blocked"):
@@ -2855,6 +2992,16 @@ class BudKontrolBot:
         tid = int(tg_user.get("id") or 0)
         msg = cb.get("message") or {}
         chat_id = int((msg.get("chat") or {}).get("id") or tid)
+
+        if data.startswith("training:"):
+            match = re.fullmatch(r"training:(list|open):([0-9]{1,15})", data)
+            tester = self.training_user(tid)
+            if not match or not tester or chat_id != tid or msg.get("chat",{}).get("type")!="private":
+                self.answer_cb(cb_id,"Немає доступу",True)
+                return
+            self.answer_cb(cb_id)
+            self.training_menu(tester,match[1],int(match[2]))
+            return
 
         # Запит доступу ще не авторизованим користувачем
         if data == "auth:request":

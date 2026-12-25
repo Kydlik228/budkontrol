@@ -66,41 +66,18 @@ DB: bk_bot.Database | None = None
 
 TEST_ID = os.getenv("BK_TEST_TG_ID","").strip()
 TEST_ROLES = {"foreman","manager","pto","accountant","engineerS","engineerO"}
-TEST_DBS = {}
 
-
-def resolve_tester(db):
-    global TEST_ID
-    name = os.getenv("BK_TEST_NAME", "").strip().casefold()
-    if not name or TEST_ID:
-        return
-    key = "training_uid:" + name
-    with db.lock:
-        row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
-        if not row:
-            matches = [u for u in db.list_users(only_active=False)
-                       if u["full_name"].strip().casefold() == name]
-            uid = str(matches[0]["tg_id"]) if len(matches)==1 and matches[0]["active"] and matches[0]["role"] not in BLOCKED_ROLES else ""
-            db.conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT DO NOTHING", (key,uid))
-            row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
-        TEST_ID = row[0]
-        print("Training account:", "matched" if TEST_ID else "no unique active match", flush=True)
 
 
 def office_db(user):
     if user.get("tester"):
-        return TEST_DBS[str(user["tg_id"])]
+        return get_database().training_db()
     return get_database()
 
 
 def test_identity(user, requested):
-    uid = str(user["tg_id"])
     role = requested if requested in TEST_ROLES else "foreman"
-    with get_database().lock:
-        if uid not in TEST_DBS:
-            db = bk_bot.Database(DB_PATH.parent / ("training-" + uid + ".sqlite"), training=True)
-            db.upsert_user(user["tg_id"], "", user["full_name"], "foreman", "Саша")
-            TEST_DBS[uid] = db
+    get_database().training_db()
     return dict(user, tester=True, role=role, engineer=bk_bot.engineer_for_role(role) or "Саша")
 
 
@@ -380,7 +357,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             search = (qs.get("q", [""])[0] or "").strip().lower()
 
             db_user = None if user["source"] == "site" else user
-            raw_items = office_db(user).list_requests(user=db_user)
+            raw_items = office_db(user).list_requests(user=None if user.get("tester") else db_user)
             items = [serialize_request(r) for r in raw_items]
 
             if status_filter and status_filter != "all":
@@ -561,7 +538,10 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    resolve_tester(get_database())
+    global TEST_ID
+    TEST_ID = bk_bot.resolve_tester(get_database())
+    if TEST_ID or bk_bot.TRAINING_ACCOUNTS:
+        get_database().training_db()
     print("Additional training profiles:", len(bk_bot.TRAINING_ACCOUNTS), flush=True)
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
