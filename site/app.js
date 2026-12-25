@@ -119,7 +119,9 @@ function teamPage(){
 function staffForm(p){
  if(!p||p.locked||role!=='administrator')return;
  const choices={manager:roles.manager,engineerS:roles.engineerS,engineerO:roles.engineerO,pto:roles.pto,accountant:roles.accountant,foreman:roles.foreman,blocked:'Заблокувати доступ'};
- openModal('Змінити доступ',form('<p><b>'+esc(p.name)+'</b> · '+p.id+'</p><div class="form-field"><label for="staffRole">Нова робоча роль</label><select required name="next" id="staffRole"><option value="">Вибрати дію</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>'+ENGINEERS.map(n=>'<option '+(p.engineer===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><p>Після зміни працівнику потрібно знову увійти на сайт.</p>','Застосувати'));
+ const own=p.id===currentUser.tg_id;
+ if(own)delete choices.blocked;
+ openModal(own?'Моя робоча роль':'Змінити доступ',form('<p><b>'+esc(p.name)+'</b> · '+p.id+'</p><div class="form-field"><label for="staffRole">Нова робоча роль</label><select required name="next" id="staffRole"><option value="">Вибрати дію</option>'+Object.entries(choices).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>'+ENGINEERS.map(n=>'<option '+(p.engineer===n?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div><p>'+(own?'Зміниться ваша робоча роль. Повернення до адміністратора через /admin res.':'Після зміни працівнику потрібно знову увійти на сайт.')+'</p>','Застосувати'));
  $('#staffRole').onchange=()=>{
    const show=$('#staffRole').value==='foreman';
    $('#engineerField').style.display=show?'':'none';
@@ -206,8 +208,11 @@ function textField(label,name,val='',required=false){return '<div class="form-fi
 function selectField(label,name,options,val=''){return '<div class="form-field"><label for="f-'+name+'">'+label+'</label><select id="f-'+name+'" name="'+name+'">'+options.map(x=>'<option '+(x===val?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'}
 function form(content,submit,handler){return '<form id="actionForm">'+content+'<p class="error" id="formError" role="alert"></p><div class="form-actions"><button type="button" class="btn" data-act="close">Скасувати</button><button type="submit" class="btn primary">'+submit+'</button></div></form>'}
 function reviewForm(content,submit,details=''){return '<form id="actionForm">'+content+'<p class="error" id="formError" role="alert"></p><div class="form-actions review-actions"><button type="button" class="btn" data-act="close">Скасувати</button><button type="submit" class="btn primary">'+submit+'</button></div>'+details+'</form>'}
-function attachForm(handler){$('#actionForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=new FormData(e.target);try{await handler(f)}catch(err){const el=$('#formError');if(el)el.textContent=err.message}})}
-function filesField(){return '<div class="form-field"><label for="f-files">Фото з галереї</label><input id="f-files" name="files" type="file" multiple accept="image/*"><label for="f-docs">Документи (необов’язково)</label><input id="f-docs" name="files" type="file" multiple accept=".pdf,.xlsx,.docx"><span class="muted">Доступ до 5 файлів, загалом до 20 МБ. Документи зберігаються на сервері.</span></div>'}
+function attachForm(handler){$('#actionForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;const f=new FormData(e.target);try{
+ if([...e.target.querySelectorAll('[data-photos],[data-receipt-row]')].some(b=>b.reading))throw Error('Дочекайтеся завершення обробки фото.');
+ for(const file of e.target.querySelector('[data-photos]')?.photos||[])f.append('files',file);
+ await handler(f)}catch(err){const el=$('#formError');if(el)el.textContent=err.message}})}
+function filesField(){return '<div class="form-field" data-photos>'+photoControls(true)+'<small class="error" role="status" data-photo-status></small><div class="receipt-photo-grid" data-previews></div><label class="btn photo-picker">Додати документ (PDF, Excel, Word)<input type="file" multiple name="files" accept=".pdf,.xlsx,.docx"></label><small data-docnames></small></div>'}
 function files(f){return f.getAll('files').filter(x=>x.name).map(x=>x.name)}
 function finish(){throw Error('Використовуйте серверну операцію.')}
 function workPhotos(r,edit=false){
@@ -343,7 +348,7 @@ async function refresh(force=false){
  enterAdmin.style.display=admin&&!showRoles?'flex':'none';
  enterAdmin.onclick=()=>{if(admin)switchMode('administrator')};
  picker.hidden=picker.disabled=testPicker.hidden=testPicker.disabled=!showRoles;
- picker.innerHTML=showRoles?'<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option>':'';
+ picker.innerHTML=showRoles?'<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option><option value="selfRole">Змінити мою роль…</option>':'';
  testPicker.innerHTML=showRoles?'<option value="">Тестова роль</option>'+Object.entries(roles).filter(([v])=>v!=='administrator').map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join(''):'';
  function resetMenus(){
    picker.value='administrator';
@@ -355,7 +360,10 @@ async function refresh(force=false){
    if(training)sessionStorage.setItem('bkPreviousTest',role);
    sessionStorage.setItem('bkRole',next);location.reload();
  }
- picker.onchange=()=>switchMode(picker.value);
+ picker.onchange=()=>{
+   if(picker.value!=='selfRole')return switchMode(picker.value);
+   resetMenus();staffForm(staff.find(p=>p.id===currentUser.tg_id));
+ };
  testPicker.onchange=()=>{if(testPicker.value)switchMode(testPicker.value)};
  const mode=$('#registerMode'),toggle=$('#switchRegister');
  mode.hidden=!showRoles&&!(training&&(admin||!x.user.training_only));
@@ -374,6 +382,7 @@ async function send(body,url='/api/action'){
  if(busy)return;busy=true;seq++;
  try{
  const result=await api(url,body);
+ if(body.action==='staff'&&body.id===currentUser.tg_id){sessionStorage.removeItem('bkRole');location.reload();return}
  $('#dialog').close();paymentDrafts={};last='';
  try{await refresh(true);notify(result.id?'Заявка №'+result.id+' збережена':'Збережено')}catch{notify('Збережено. Оновіть сторінку.')}
  }catch(e){if($('#dialog').open&&$('#formError'))$('#formError').textContent=e.message;else notify(e.message)}
@@ -433,13 +442,23 @@ async function documentBlob(url){
 document.addEventListener('click',async e=>{
  const link=e.target.closest('a[href^="/api/file?"]');if(!link)return;
  e.preventDefault();
- const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;
+ const viewer=document.createElement('dialog');
+ viewer.style.cssText='max-width:96vw;padding:10px;border:0;border-radius:12px';
+ viewer.innerHTML='<button class="btn" type="button">Закрити</button><p>Завантаження…</p>';
+ document.body.append(viewer);viewer.showModal();
+ viewer.querySelector('button').onclick=()=>viewer.close();
+ viewer.onclose=()=>viewer.remove();
  try{
   const blob=await documentBlob(link.href);
-  if(tab&&blob.type.startsWith('image/')){
-   const url=URL.createObjectURL(blob);tab.location.replace(url);setTimeout(()=>URL.revokeObjectURL(url),120000)
-  }else{tab?.close();fileDownload(blob,link.textContent.trim()||'Документ')}
- }catch(err){tab?.close();notify(err.message)}
+  if(!viewer.open)return;
+  if(blob.type.startsWith('image/')){
+   const img=document.createElement('img'),url=URL.createObjectURL(blob);
+   img.style.cssText='display:block;max-width:90vw;max-height:80vh;object-fit:contain';
+   img.alt='Фото';img.src=url;
+   viewer.onclose=()=>{URL.revokeObjectURL(url);viewer.remove()};
+   viewer.querySelector('p').replaceWith(img);
+  }else{viewer.close();fileDownload(blob,link.textContent.trim()||'Документ')}
+ }catch(err){viewer.close();notify(err.message)}
 });
 if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
  for(const img of document.querySelectorAll('img[data-private]')){

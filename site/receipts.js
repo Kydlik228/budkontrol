@@ -18,7 +18,7 @@ function receiptDetails(r,compact=false){
  return '<section class="receipt-detail">'+receiptDuplicateHint(r)+'<div class="receipt-detail-title"><h3>'+esc(receiptLabel(r))+' · '+(r.receipts||[]).length+' чеків</h3><b>'+money(r.amount)+'</b></div><div class="receipt-photo-grid'+(compact?' compact-photos':'')+'">'+(r.receipts||[]).map((x,i)=>'<article class="receipt-photo-card"><div class="receipt-photo-caption"><span>Чек №'+(i+1)+'</span><strong>'+money(x.amount)+'</strong></div>'+photoLink(r,x.photo,'Переглянути чек №'+(i+1))+'</article>').join('')+'</div></section>';
 }
 function receiptRow(index,existing,r){
- return '<div class="receipt-edit-row" data-receipt-row="'+index+'" data-existing="'+esc(existing?.photo?.key||'')+'"><div class="receipt-row-top"><b>Чек <span class="receipt-row-num"></span></b><button type="button" class="btn mini danger" data-remove-receipt="'+index+'">Видалити</button></div><label class="receipt-amount">Сума чека, грн<input type="number" step="0.01" min="0.01" inputmode="decimal" name="receiptAmount'+index+'" value="'+esc(existing?.amount??'')+'" placeholder="0,00" required></label><div class="receipt-upload"><label class="btn photo-picker">Зробити фото<input type="file" accept="image/*" capture="environment" name="receiptCamera'+index+'"></label><label class="btn photo-picker">З галереї<input type="file" style="inset:0;width:100%;height:100%;pointer-events:auto" accept="image/*" name="receiptGallery'+index+'"></label></div><div class="receipt-file-state '+(existing?'has-file':'')+'" id="receiptFile'+index+'">'+(existing?photoLink(r,existing.photo,'Фото чека'):'Фото ще не додано')+'</div><button type="button" class="btn mini danger" data-clear-photo '+(existing?'':'hidden style="display:none"')+'>Видалити фото</button></div>';
+ return '<div class="receipt-edit-row" data-receipt-row="'+index+'" data-existing="'+esc(existing?.photo?.key||'')+'"><div class="receipt-row-top"><b>Чек <span class="receipt-row-num"></span></b><button type="button" class="btn mini danger" data-remove-receipt="'+index+'">Видалити</button></div><label class="receipt-amount">Сума чека, грн<input type="number" step="0.01" min="0.01" inputmode="decimal" name="receiptAmount'+index+'" value="'+esc(existing?.amount??'')+'" placeholder="0,00" required></label>'+photoControls()+'<small class="error" role="status" data-photo-status></small><div class="receipt-file-state '+(existing?'has-file':'')+'" id="receiptFile'+index+'">'+(existing?photoLink(r,existing.photo,'Фото чека'):'Фото ще не додано')+'</div><button type="button" class="btn mini danger" data-clear-photo '+(existing?'':'hidden style="display:none"')+'>Видалити фото</button></div>';
 }
 function receiptForm(r=null,type='materials'){
  if(role!=='foreman'||r&&(r.kind!=='receipt'||!canForemanEdit(r)))return;
@@ -37,17 +37,16 @@ function receiptForm(r=null,type='materials'){
   const clear=e.target.closest('[data-clear-photo]');if(!clear)return;
   const row=clear.closest('[data-receipt-row]'),state=row.querySelector('.receipt-file-state');
   if(state.dataset.preview){URL.revokeObjectURL(state.dataset.preview);receiptPreviewUrls.delete(state.dataset.preview);delete state.dataset.preview}
-  row.dataset.existing='';
+  row.dataset.existing='';row.photo=null;
   for(const input of row.querySelectorAll('input[type="file"]'))input.value='';
   state.classList.remove('has-file');state.textContent='Додайте нове фото або видаліть цей чек.';
   clear.hidden=true;clear.style.display='none';
  });
  box.addEventListener('input',refresh);
- box.addEventListener('change',e=>{if(e.target.type!=='file'||!e.target.files?.length)return;const row=e.target.closest('[data-receipt-row]');for(const input of row.querySelectorAll('input[type="file"]'))if(input!==e.target)input.value='';const state=row.querySelector('.receipt-file-state');const old=state.dataset.preview;if(old){URL.revokeObjectURL(old);receiptPreviewUrls.delete(old)}const clear=row.querySelector('[data-clear-photo]');clear.hidden=false;clear.style.display='';const file=e.target.files[0];state.textContent='';const span=document.createElement('span');span.textContent='Фото додано: '+file.name;state.append(span);if(['image/jpeg','image/png','image/webp','image/avif','image/heic'].includes(file.type)){const preview=URL.createObjectURL(file),img=document.createElement('img');img.src=preview;img.alt='Попередній перегляд чека';state.prepend(img);state.dataset.preview=preview;receiptPreviewUrls.add(preview)}state.classList.add('has-file')});
  attachForm(async fd=>{
   const receiptItems=[],uploads=new FormData();let count=0,totalBytes=0;
   for(const [i,row] of rows().entries()){
-   const id=row.dataset.receiptRow,amount=round(Number(fd.get('receiptAmount'+id))),file=[fd.get('receiptCamera'+id),fd.get('receiptGallery'+id)].find(x=>x?.size&&x.name);
+   const id=row.dataset.receiptRow,amount=round(Number(fd.get('receiptAmount'+id))),file=row.photo;
    if(!Number.isFinite(amount)||amount<=0)throw Error('Вкажіть суму чека №'+(i+1)+'.');
    const item={amount};
    if(file){if(file.size>8000000)throw Error('Фото чека №'+(i+1)+' перевищує 8 МБ.');totalBytes+=file.size;item.fileIndex=count++;uploads.append('files',file)}
@@ -97,3 +96,108 @@ function confirmPosting(r,id){
  openModal('Підтвердити проведення в 1С',form('<div class="compact-op"><b>№'+esc(requestNo(r))+' · '+esc(r.project)+'</b><p>'+esc(r.person)+' · '+money(r.kind==='receipt'?r.approved:p.amount)+'</p></div><p>Підтверджуйте лише після фактичного проведення в 1С.</p>'+field('Номер документа 1С *','reference','text','','required maxlength="120" pattern=".*\\S.*" placeholder="Якщо номера немає, введіть «нема»" title="Введіть номер документа 1С або «нема»"'),'Підтвердити проведення'));
  attachForm(f=>perform('/api/operation',requestPayload('post1c',r,{reportId:id,reference:f.get('reference').trim()}),null,'Проведення в 1С підтверджено.'));
 }
+
+// Copy gallery data while the picker still grants access. Never retain a device file handle.
+function photoControls(multi=false){
+ return '<div class="receipt-upload"><button type="button" class="btn photo-picker" data-camera>Зробити фото</button><input hidden style="display:none" type="file" data-native-camera accept="image/*" capture="environment"><label class="btn photo-picker">Вибрати з галереї<input type="file" data-gallery accept="image/*" '+(multi?'multiple':'')+'></label></div>'
+}
+function imageFromFrame(source,w,h){
+ const canvas=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(w,h));
+ canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+ canvas.getContext('2d').drawImage(source,0,0,canvas.width,canvas.height);
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(new File([blob],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'})):reject(Error('Не вдалося створити фото.')),'image/jpeg',.9));
+}
+async function copyPhoto(file){
+ if(file.size>40000000)throw Error('Фото завелике. Виберіть менший знімок.');
+ let copy;
+ try{
+  const bytes=await file.arrayBuffer();
+  if(!bytes.byteLength)throw Error();
+  copy=new File([bytes],file.name,{type:file.type});
+ }catch{
+  try{const bitmap=await createImageBitmap(file);try{return await imageFromFrame(bitmap,bitmap.width,bitmap.height)}finally{bitmap.close()}}
+  catch{throw Error('Telegram не надав доступ до фото. Збережіть його на телефоні й виберіть знову або зробіть фото камерою.')}
+ }
+ if(copy.size<=8000000&&/^image\/(jpeg|webp|png|avif)$/.test(copy.type))return copy;
+ try{
+  const bitmap=await createImageBitmap(copy);
+  try{return await imageFromFrame(bitmap,bitmap.width,bitmap.height)}finally{bitmap.close()}
+ }catch{
+  if(copy.size<=8000000&&/heic|heif/i.test(copy.type))return copy;
+  throw Error('Не вдалося обробити фото. Виберіть JPG або PNG.')
+ }
+}
+function drawUploads(box){
+ const state=box.querySelector('[data-previews]');
+ state.replaceChildren();
+ for(const file of box.photos||[]){
+  const tile=document.createElement('div'),image=document.createElement('img'),remove=document.createElement('button');
+  image.src=URL.createObjectURL(file);receiptPreviewUrls.add(image.src);
+  image.alt=file.name;image.style.cssText='max-width:100%;height:130px;object-fit:contain';
+  remove.type='button';remove.className='btn mini danger';remove.textContent='Видалити фото';
+  remove.onclick=()=>{box.photos=box.photos.filter(x=>x!==file);tile.remove();URL.revokeObjectURL(image.src);receiptPreviewUrls.delete(image.src)};
+  tile.append(image,remove);state.append(tile);
+ }
+}
+async function acceptPhotos(box,files){
+ if(!files.length||box.reading)return;
+ box.reading=true;
+ const status=box.querySelector('[data-photo-status]');
+ status.textContent='Обробка фото…';
+ try{
+  const receipt=box.hasAttribute('data-receipt-row'),copies=[];
+  if(!receipt&&(box.photos||[]).length+files.length>5)throw Error('Дозволено до 5 фото.');
+  for(const file of files)copies.push(await copyPhoto(file));
+  if(!box.isConnected)return;
+  if(receipt){
+   const state=box.querySelector('.receipt-file-state'),clear=box.querySelector('[data-clear-photo]');
+   const img=document.createElement('img'),url=URL.createObjectURL(copies[0]);
+   if(state.dataset.preview){URL.revokeObjectURL(state.dataset.preview);receiptPreviewUrls.delete(state.dataset.preview)}
+   receiptPreviewUrls.add(url);state.dataset.preview=url;
+   img.alt='Фото чека';img.src=url;state.replaceChildren(img);state.classList.add('has-file');
+   clear.hidden=false;clear.style.display='';box.photo=copies[0];box.dataset.existing='';
+  }else{box.photos=[...(box.photos||[]),...copies];drawUploads(box)}
+  status.textContent='';
+ }catch(err){status.textContent=err.message}
+ finally{box.reading=false}
+}
+async function startCamera(box){
+ const native=box.querySelector('[data-native-camera]');
+ if(!/Android/i.test(navigator.userAgent)){native.click();return}
+ const status=box.querySelector('[data-photo-status]');
+ const dlg=document.createElement('dialog');
+ dlg.style.cssText='max-width:96vw;padding:12px;border:0;border-radius:14px';
+ dlg.innerHTML='<video autoplay muted playsinline style="width:100%;max-height:68vh"></video><div class="receipt-upload"><button type="button" class="btn primary" disabled>Зняти</button><button type="button" class="btn">Скасувати</button></div>';
+ document.body.append(dlg);
+ const video=dlg.querySelector('video'),[snap,cancel]=dlg.querySelectorAll('button');
+ let stream;
+ const close=()=>{stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;dlg.remove();window.removeEventListener('pagehide',close)};
+ dlg.onclose=close;cancel.onclick=()=>dlg.close();window.addEventListener('pagehide',close);
+ dlg.showModal();
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2400},height:{ideal:1800}},audio:false});
+  if(!dlg.open||!dlg.isConnected){close();return}
+  video.srcObject=stream;await video.play();
+  snap.disabled=false;
+  snap.onclick=async()=>{
+   snap.disabled=true;
+   try{const file=await imageFromFrame(video,video.videoWidth,video.videoHeight);if(dlg.open){dlg.close();await acceptPhotos(box,[file])}}
+   catch(err){status.textContent=err.message;dlg.close()}
+  }
+ }catch{
+  if(!dlg.open)return;
+  dlg.close();
+  status.textContent='Камера недоступна. Дозвольте Telegram доступ до камери або зробіть знімок на телефоні й виберіть його з галереї.';
+ }
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('[data-camera]');
+ if(button)startCamera(button.closest('[data-receipt-row],[data-photos]'));
+});
+document.addEventListener('change',e=>{
+ const input=e.target;
+ if(input.matches?.('[data-photos] input[name="files"]'))input.closest('[data-photos]').querySelector('[data-docnames]').textContent=Array.from(input.files).map(f=>f.name).join(', ');
+ if(!input.matches?.('[data-native-camera],[data-gallery]'))return;
+ const files=Array.from(input.files||[]);
+ acceptPhotos(input.closest('[data-receipt-row],[data-photos]'),files).finally(()=>{input.value=''})
+});

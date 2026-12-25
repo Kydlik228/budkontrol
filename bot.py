@@ -1440,7 +1440,8 @@ def change_staff(db, actor, data, primary):
     role = data["newRole"]
     if actor["role"]!="administrator" or not actor.get("office_admin") or actor.get("tester"):
         raise ValueError("Недостатньо прав")
-    if tid == actor["tg_id"] or tid in ADMIN_IDS or is_office_admin(tid, primary):
+    own = tid==actor["tg_id"] and is_office_admin(tid,primary)
+    if (own and role=="blocked") or (not own and (tid==actor["tg_id"] or tid in ADMIN_IDS or is_office_admin(tid,primary))):
         raise ValueError("Цей обліковий запис захищений")
     if role not in ("foreman","engineerS","engineerO","pto","manager","accountant","blocked"):
         raise ValueError("Невідома роль")
@@ -1450,12 +1451,18 @@ def change_staff(db, actor, data, primary):
     with db.lock:
         db._begin()
         try:
+            if own and data.get("oldRole")=="" and not db.get_user(tid):
+                db.upsert_user(tid,"",OFFICE_ADMINS.get(str(tid)) or OFFICE_ADMINS["primary"],"pending")
+                data=dict(data,oldRole="pending")
             changed = db.conn.execute(
                 "UPDATE users SET role=?,engineer=?,active=?,requested_role='' WHERE tg_id=? AND role=? AND engineer=?",
                 (role,engineer,int(role!="blocked"),tid,data["oldRole"],data["oldEngineer"]))
             if changed.rowcount != 1:
                 raise ValueError("Дані змінилися. Оновіть сторінку.")
-            db.conn.execute("DELETE FROM web_access WHERE uid=?", (tid,))
+            if own:
+                v23.put(db,"admin_home:"+str(tid),False)
+            else:
+                db.conn.execute("DELETE FROM web_access WHERE uid=?", (tid,))
             db.conn.execute("DELETE FROM user_states WHERE tg_id=?", (tid,))
             v23.notice(db,tid,role,"Ваш доступ оновлено · "+ROLE_LABELS[role])
             db._commit()
@@ -1480,18 +1487,16 @@ class BudKontrolBot:
         if not key:return False
         with self.db.lock:
             u=self.db.get_user(tid) or {}
-            if not restore and u and (not u["active"] or u["role"]=="blocked"):return False
-            if key=="861453634" and (not u or (u["active"] and u["role"]!="blocked")):
-                return True
-            role="pending" if key=="861453634" else "pto"
-            if u.get("role")!=role or not u.get("active"):
-                self.db.upsert_user(tid,u.get("username",""),u.get("full_name") or OFFICE_ADMINS[key],role)
+            if u and (not u["active"] or u["role"]=="blocked") and not restore:return False
+            if not u or not u["active"] or u["role"]=="blocked":
+                self.db.upsert_user(tid,u.get("username",""),u.get("full_name") or OFFICE_ADMINS[key],"pending" if key=="861453634" else "pto")
+            if restore:v23.put(self.db,"admin_home:"+str(tid),True)
         return True
 
     def menu(self,tid):
         self.db.clear_state(tid)
         if self.tg:
-            kb=rkb([["👥 Працівники та ролі","＋ Додати працівника"],["🔑 Код для браузера","🛡 Відновити адміна"]]) if self.admin(tid) else {"remove_keyboard":True}
+            kb=rkb([["👥 Працівники та ролі","＋ Додати працівника"],["👤 Моя роль","🛡 Відновити адміна"],["🔑 Код для браузера"]]) if self.admin(tid) else {"remove_keyboard":True}
             self.send(tid,"Меню БудКонтролю",kb)
         return self.home(tid)
 
@@ -1611,12 +1616,17 @@ class BudKontrolBot:
 
     def person(self,tid,target,choice=None):
         if not self.admin(tid) or not 0<target<2**53:raise ValueError("Недоступно")
-        if target==tid or target in ADMIN_IDS or is_office_admin(target,self.primary_tester):
+        if target!=tid and (target in ADMIN_IDS or is_office_admin(target,self.primary_tester)):
             raise ValueError("Захищений профіль адміністратора.")
         u=self.db.get_user(target)
+        if not u and target==tid:
+            u=dict(full_name=OFFICE_ADMINS.get(str(tid)) or OFFICE_ADMINS["primary"],role="",engineer="")
         if not u:raise ValueError("Профіль не знайдено. Введіть /user add ID Прізвище Ім’я.")
         label=f"<b>{esc(u['full_name'])}</b> · <code>{target}</code>\n{ROLE_LABELS.get(u['role'],'')} {esc(u['engineer'])}"
         options={"manager":"Керуючий (ГІП)","engineerS":"ГІП · Саша","engineerO":"ГІП · Олег","pto":"ПТО","accountant":"Бухгалтер","foreman":"Прораб","blocked":"Видалити доступ"}
+        if target==tid:
+            options.pop("blocked")
+            label+="\nВласна робоча роль · /admin res — повернутися до адміністратора"
         if not choice:
             buttons=[(name,f"role:{target}:{key}") for key,name in options.items()]
             return self.send(tid,label+"\nОберіть нову роль.",ikb([buttons[i:i+2] for i in range(0,len(buttons),2)]+[[("До списку","staff:0")]]))
@@ -1656,7 +1666,7 @@ class BudKontrolBot:
         if text in ("/admin res","🛡 Відновити адміна"):
             if not self.sync_office_user(tid,restore=True):
                 return self.send(tid,"Недостатньо прав.",{"remove_keyboard":True})
-            self.send(tid,"Права адміністратора відновлено. У застосунку оберіть «Адміністратор».")
+            self.send(tid,"Кабінет адміністратора відновлено. Закрийте й відкрийте Mini App знову.")
             return self.menu(tid)
         if text.startswith("/start") or text in ("/app","/test","/cancel"):return self.menu(tid)
         if self.admin(tid):
@@ -1668,6 +1678,9 @@ class BudKontrolBot:
         try:
             if state and state['flow']=='staff' and state['step']=='add' and not text.startswith('/'):
                 text="/user add "+text
+            if text in ("/admin role","👤 Моя роль"):
+                self.db.clear_state(tid)
+                return self.person(tid,tid)
             if text in ("/user","/user level"):return self.staff(tid)
             if text=="/user add":
                 self.db.set_state(tid,"staff","add",{})
@@ -1722,6 +1735,8 @@ class BudKontrolBot:
                 d=state["data"]
                 self.db.clear_state(tid)
                 change_staff(self.db,dict(tg_id=tid,role="administrator",office_admin=True),d,self.primary_tester)
+                if d["id"]==tid:
+                    return self.send(tid,"Ваша робоча роль: "+ROLE_LABELS[d["newRole"]]+". Відкрийте Mini App заново. Повернутися до адміністратора — /admin res.",self.buttons(tid))
                 return self.send(tid,f"Доступ оновлено · {ROLE_LABELS[d['newRole']]}",ikb([[("Працівники","staff:0")]]))
             self.home(tid)
         except ValueError as e:self.send(tid,esc(str(e)))

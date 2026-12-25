@@ -70,18 +70,18 @@ TEST_ROLES = {"foreman","manager","pto","accountant","engineerS","engineerO"}
 
 
 
-def staff_list(db):
+def staff_list(db,viewer=None):
     result = []
     for row in db.list_users(only_active=False):
         tid = row["tg_id"]
         admin = bk_bot.is_office_admin(tid, TEST_ID)
         result.append(dict(id=tid, name=row["full_name"], role=row["role"], engineer=row["engineer"],
-                           requested=row["requested_role"], admin=admin, locked=admin or tid in bk_bot.ADMIN_IDS))
+                           requested=row["requested_role"], admin=admin, locked=tid!=viewer and (admin or tid in bk_bot.ADMIN_IDS)))
     seen = {str(person["id"]) for person in result}
     for key,name in bk_bot.OFFICE_ADMINS.items():
         uid = TEST_ID if key=="primary" else key
         if uid.isdigit() and uid not in seen:
-            result.append(dict(id=int(uid),name=name,role="",engineer="",requested="",admin=True,locked=True))
+            result.append(dict(id=int(uid),name=name,role="",engineer="",requested="",admin=True,locked=int(uid)!=viewer))
     return result
 
 
@@ -262,7 +262,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         if SITE_DIR in path.parents:
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; script-src 'self' https://telegram.org/js/telegram-web-app.js; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'")
         self.end_headers()
         self.wfile.write(content)
 
@@ -279,6 +279,9 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             if u and (admin or str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
                 requested = self.headers.get("X-Test-Role")
                 u = dict(u, can_test=True, office_admin=admin, work_role=u.get("role"))
+                if admin and not requested:
+                    with database.lock:
+                        if v23.get(database,"admin_home:"+str(u["tg_id"]),False):requested="administrator"
                 if not requested and u.get("training_only"):
                     requested = "foreman"
                 if requested == "administrator" and admin:
@@ -372,7 +375,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                     if u["role"] in ("administrator","pto"):
                         result["members"]=[dict(name=x["full_name"],engineer=x["engineer"],role="foreman",active=True) for x in db.list_users("foreman")]
                     if u["role"]=="administrator" and u.get("office_admin"):
-                        result["staff"]=staff_list(db)
+                        result["staff"]=staff_list(db,u["tg_id"])
                 finally: db.conn.rollback()
             contacts=[]
             live_db=get_database()

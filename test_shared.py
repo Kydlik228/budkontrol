@@ -160,6 +160,19 @@ assert not d.login_profile(900)
 assert d.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchone()
 cb(7,"role:6:blocked")
 assert "Захищений" in messages[-1][0]
+command(5,"/admin role")
+assert "role:5:foreman" in str(messages[-1]) and "role:5:blocked" not in str(messages[-1])
+cb(5,"role:5:accountant")
+cb(5,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+assert call("office",t=tester)["user"]["role"]=="accountant"
+b.sync_office_user(5)
+assert d.get_user(5)["role"]=="accountant"
+command(5,"/admin res")
+assert call("office",t=tester)["user"]["role"]=="administrator"
+call("action",dict(action="staff",id=5,oldRole="accountant",oldEngineer="",newRole="foreman",engineer="Олег"),tester,"administrator")
+assert call("office",t=tester)["user"]["role"]=="foreman" and d.get_user(5)["engineer"]=="Олег"
+command(1,"/admin res")
+assert "Недостатньо" in messages[-1][0]
 bot.OFFICE_ADMINS={}
 denied(lambda:call("office",t=guest,role="administrator"))
 d.upsert_user(6,"","Tester","pending")
