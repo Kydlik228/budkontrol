@@ -119,6 +119,16 @@ action(7,rid,'approve',amount=150)
 action(7,rid,'pay',amount=50,method='Готівка',date=today)
 assert db.get_request(rid)['paid_kop']==5000
 assert read(rid)['history'][-1]['role']=='Адміністратор'
+action(1,rid,'cancelRequest',expect=403)
+action(3,rid,'cancelRequest',expect=403)
+action(7,rid,'cancelRequest')
+assert not db.get_request(rid) and read(rid)['payments'][0]['amount']==50
+assert read(rid)['history'][-1]['role']=='Адміністратор'
+rid=call(1,dict(work,clientId='pto-cancel'))['id']
+action(5,rid,'cancelRequest',expect=404)
+action(2,rid,'approve',amount=150)
+action(2,rid,'cancelRequest')
+assert not db.get_request(rid) and read(rid)['stage']=='cancelled'
 if os.getenv("UI_CHECK"):
  import subprocess
  bot.OFFICE_ADMINS={"7":"Example"}

@@ -166,6 +166,9 @@ def notify_request(db,u,p,rid):
         "editReport":("Звіт відредаговано","accountant"),"transferReport":("Звіт перенесено","accountant"),
         "ptoEdit":("Заявку змінено","accountant")}
     label,role=topics[action]
+    if action=="cancelRequest" and u["role"] in ("administrator","pto"):
+        label="Заявку видалено з робочого реєстру"
+        role="accountant" if db.conn.execute("SELECT stage FROM requests WHERE id=?",(rid,)).fetchone()[0]=="approved" else ""
     owner=db.conn.execute("SELECT person_tg_id FROM requests WHERE id=?",(rid,)).fetchone()[0]
     text=f"БудКонтроль · №{rid}\n{label}"
     if action=="return":

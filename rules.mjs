@@ -134,9 +134,9 @@ async function operation(env,u,p,uploads){
  if(r.stage==='cancelled')fail(409,'Заявку відкликано. Вона доступна лише в історії.');
  const editableDraft=owned&&['new','returned'].includes(r.stage)&&r.approved===0&&!r.payments.length&&!r.reports.length&&!r.refunds.length&&!r.posting;
  if(a==='transferReport')return await transferReport(env,u,row,r,p);
- if(r.legacy?.missingRequired&&!['ptoEdit','correct1c'].includes(a))fail(409,'В історичній заявці бракує вихідних даних. Потрібна звірка з ПТО.');
- if(a==='cancelRequest'&&editableDraft){
-  r.stage='cancelled';r.cancelledAt=now();r.cancelledBy=actorName(u);audit(r,u,'Прораб відкликав заявку до погодження ПТО');
+ if(r.legacy?.missingRequired&&!['ptoEdit','correct1c','cancelRequest'].includes(a))fail(409,'В історичній заявці бракує вихідних даних. Потрібна звірка з ПТО.');
+ if(a==='cancelRequest'&&(editableDraft||['pto','administrator'].includes(u.role))){
+  r.stage='cancelled';r.cancelledAt=now();r.cancelledBy=actorName(u);audit(r,u,editableDraft?'Прораб відкликав заявку до погодження ПТО':'Заявку видалено з робочого реєстру');
  }else if(a==='ptoEdit'&&['administrator','pto'].includes(u.role)){
   const previous=r.person;await editPtoRequest(env,u,r,p);
   if(p.person&&p.person!==previous){const m=env.members.find(x=>x.name===str(p.person,100,true));if(!m||!teams.includes(m.engineer))fail(400,'Оберіть активного прораба з призначеною командою.');r.person=m.name;r.engineer=m.engineer;row.creator_email=m.email;audit(r,u,'Змінено прораба: '+previous+' → '+r.person);if(r.stage==='approved'&&r.corrections?.length)r.corrections.at(-1).detail+=' · Прораб: '+previous+' → '+r.person;if(r.legacy?.missingRequired&&r.project!=='Не вказано'&&r.amount>0)r.legacy.missingRequired=false;}
