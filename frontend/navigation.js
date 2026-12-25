@@ -13,7 +13,10 @@ import {
   status
 } from './model.js';
 import { $, esc, people, roles } from './format.js';
+import { trashItems } from './trash.js';
+
 const icons = {
+  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   registry: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h6"/>',
   queue: '<path d="M9 11l2 2 4-4M4 5h16v15H4zM8 3v4m8-4v4"/>',
@@ -31,6 +34,7 @@ const headings = {
   dashboard: 'Огляд',
   registry: 'Реєстр заявок',
   closed: 'Закриті заявки',
+  trash: 'Кошик',
   queue: 'Погодження заявок',
   payments: 'Оплата для бухгалтерії',
   issued: 'Видано',
@@ -45,11 +49,12 @@ const headings = {
 };
 
 function navItems() {
-  return uiState.role === 'foreman' ? ['dashboard', 'registry', 'reports', 'closed', 'help'] : ['dashboard', 'registry', 'closed', ...(hasRole('pto') ? ['queue', 'reports'] : []), ...(hasRole('accountant') ? ['payments'] : []), 'posting', 'issued', 'reported', 'history', ...(canManageProjects() ? ['projects'] : []), ...(uiState.role === 'administrator' ? ['teams'] : []), ...(hasRole('manager') ? ['backup'] : []), 'help'];
+  return uiState.role === 'foreman' ? ['dashboard', 'registry', 'reports', 'closed', 'trash', 'help'] : ['dashboard', 'registry', 'closed', ...(hasRole('pto') ? ['queue', 'reports', 'trash'] : []), ...(hasRole('accountant') ? ['payments'] : []), 'posting', 'issued', 'reported', 'history', ...(canManageProjects() ? ['projects'] : []), ...(uiState.role === 'administrator' ? ['teams'] : []), ...(hasRole('manager') ? ['backup'] : []), 'help'];
 }
 
 function renderNav() {
   const counts = {
+    trash: trashItems().length,
     closed: scoped().filter(r => status(r) === 'closed').length,
     posting: scoped().flatMap(postingEntries).filter(p => !p.posting).length +
       scoped().flatMap(r => r.corrections || []).filter(c => !c.posting).length,

@@ -58,11 +58,13 @@ async function operation(env, u, p, uploads) {
     b = readBalances(r),
     owned = u.role === 'foreman' && row.creator_email === u.email,
     note = str(p.note, 2000);
-  if (r.stage === 'cancelled') fail(409, 'Заявку відкликано. Вона доступна лише в історії.');
+  if (r.stage === 'cancelled') fail(409, 'Заявку відкликано. Перевірте кошик.');
   const editableDraft = owned && ['new', 'returned'].includes(r.stage) && r.approved === 0 && !r.payments.length && !r.reports.length && !r.refunds.length && !r.posting;
   if (a === 'transferReport') return await transferReport(env, u, row, r, p);
   if (r.legacy?.missingRequired && !['ptoEdit', 'correct1c', 'cancelRequest'].includes(a)) fail(409, 'В історичній заявці бракує вихідних даних. Потрібна звірка з ПТО.');
   if (a === 'cancelRequest' && (editableDraft || ['pto', 'administrator'].includes(u.role))) {
+    if (p.confirmed !== true) fail(400, 'Підтвердьте переміщення заявки до кошика.');
+    r.cancelledByRole = u.role;
     r.stage = 'cancelled';
     r.cancelledAt = now();
     r.cancelledBy = actorName(u);

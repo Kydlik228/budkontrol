@@ -6,6 +6,7 @@ import { icons } from './navigation.js';
 import { go, render } from './render.js';
 import { available, hasRole, scoped } from './model.js';
 import { actForm, correct1cForm, ptoEditForm, reportEditForm, transferForm } from './review.js';
+import { restoreRequest } from './trash.js';
 import { cancelRequestForm, detail, requestForm } from './requests.js';
 import { staffForm } from './staff.js';
 import { clearReceiptPreviews, receiptForm, receiptPreviewUrls } from './receipts.js';
@@ -97,6 +98,7 @@ document.addEventListener('click', e => {
   else if (a === 'new' || a === 'newWorks') requestForm();
   else if (a === 'newReceipt') receiptForm(null, b.dataset.receiptType);
   else if (a === 'edit' && r) requestForm(r);
+  else if (a === 'restoreRequest') restoreRequest(Number(b.dataset.id));
   else if (a === 'cancelRequest' && r) cancelRequestForm(r);
   else if (a === 'ptoEdit' && r) ptoEditForm(r);
   else if (a === 'editReport' && r) reportEditForm(r, b.dataset.report);

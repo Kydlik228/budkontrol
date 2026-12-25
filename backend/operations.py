@@ -1,7 +1,7 @@
 """Adapter for the v23 business rules. Only the server opens the database and files."""
 import time, base64, hashlib, json, os, secrets, subprocess
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 def get(db, key, default=None):
     row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
@@ -48,6 +48,41 @@ def enrich(db, r):
         x["files"] = list(dict.fromkeys(x["files"]+[f["name"] for f in x.get("attachments", [])]))
     r["version"] = int(hashlib.sha256(json.dumps({k:v for k, v in r.items() if k != 'own'}, sort_keys=True).encode()).hexdigest()[:13], 16)
 
+    if r['stage'] == 'cancelled':
+        r['restoreUntil'] = restore_deadline(r)
+
+def restore_deadline(r):
+    try:
+        deleted = datetime.fromisoformat(r['cancelledAt'].replace('Z', '+00:00'))
+        deadline = deleted + timedelta(days=7)
+        if deleted.tzinfo and deleted <= datetime.now(timezone.utc) < deadline:
+            return deadline.isoformat()
+    except (KeyError, AttributeError, ValueError, OverflowError):
+        pass
+    return None
+
+def restore_request(db, u, p, r):
+    if not r:
+        raise Rejected(404, 'Заявку не знайдено')
+    if r['stage'] != 'cancelled' or r['version'] != p.get('version'):
+        raise Rejected(409, 'Заявку вже змінено. Оновіть кошик.')
+    if u['role'] not in ('administrator', 'pto') and not (
+        u['role'] == 'foreman' and r['own'] and r.get('cancelledByRole') == 'foreman'
+    ):
+        raise Rejected(403, 'Немає права відновлювати цю заявку.')
+    if not restore_deadline(r):
+        raise Rejected(409, 'Строк відновлення заявки минув.')
+    # The original stage and all ledger entries remain in their source tables.
+    rid = r['id']
+    key = 'v23:'+str(rid)
+    extra = get(db, key, {})
+    for field in ('stage', 'cancelledAt', 'cancelledBy', 'cancelledByRole'):
+        extra.pop(field, None)
+    put(db, key, extra)
+    db.conn.execute("DELETE FROM meta WHERE key=?", ('cancel:'+str(rid),))
+    db._add_history_tx(rid, u['full_name'], u['role'], 'Заявку відновлено з кошика')
+    return {'id': rid}
+
 def money(n):
     return round(n*100)
 
@@ -77,7 +112,7 @@ def persist(db, u, c, previous):
         q("INSERT INTO refunds(request_id,amount_kop,date,note,created_by) VALUES(?,?,?,?,?)", (rid, money(x["amount"]), x["date"], x["note"], u["full_name"]))
     for h in r["history"][len(old.get('history', [])):]:
         db._add_history_tx(rid, u['full_name'], u['role'], h["action"])
-    extra = {k:r[k] for k in ('kind', 'receiptType', 'receipts', 'attachments', 'archivedAttachments', 'workFlags', 'revisions', 'corrections', 'posting', 'cancelledAt', 'cancelledBy') if k in r}
+    extra = {k:r[k] for k in ('kind', 'receiptType', 'receipts', 'attachments', 'archivedAttachments', 'workFlags', 'revisions', 'corrections', 'posting', 'cancelledAt', 'cancelledBy', 'cancelledByRole') if k in r}
     if cancelled:
         extra['stage'] = 'cancelled'
     extra['reportInfo'] = {}
@@ -141,6 +176,8 @@ def operate(db, u, p, files):
         raise ValueError('Перевірте номер заявки')
     snapshot = db.build_snapshot(u, ids)
     previous = {r['id']:r for r in snapshot["requests"]}
+    if p['action'] == 'restoreRequest':
+        return restore_request(db, u, p, previous.get(p['id']))
     rows = []
     for rid, r in previous.items():
         owner = db.conn.execute('SELECT person_tg_id FROM requests WHERE id=?', (rid,)).fetchone()[0]
@@ -174,6 +211,7 @@ def notify_request(db, u, p, rid):
         return
     action = p["action"]
     topics = {
+        "restoreRequest": ("Заявку відновлено з кошика", "pto"),
         "new": ("Нова заявка", "pto"), "newReceipt": ("Нові чеки", "pto"),
         "edit": ("Заявку оновлено", "pto"), "editReceipt": ("Чеки оновлено", "pto"),
         "cancelRequest": ("Заявку відкликано", "pto"), "approve": ("Заявку погоджено", "accountant"),
@@ -184,6 +222,8 @@ def notify_request(db, u, p, rid):
         "editReport": ("Звіт відредаговано", "accountant"), "transferReport": ("Звіт перенесено", "accountant"),
         "ptoEdit": ("Заявку змінено", "accountant")}
     label, role = topics[action]
+    if action == "restoreRequest" and db.conn.execute("SELECT stage FROM requests WHERE id=?", (rid,)).fetchone()[0] == "approved":
+        role = "accountant"
     if action == "cancelRequest" and u["role"] in ("administrator", "pto"):
         label = "Заявку видалено з робочого реєстру"
         role = "accountant" if db.conn.execute("SELECT stage FROM requests WHERE id=?", (rid,)).fetchone()[0] == "approved" else ""

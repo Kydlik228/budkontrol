@@ -22,9 +22,12 @@ import {
 } from './registry.js';
 import { refresh } from './session.js';
 
+import { trashPage } from './trash.js';
+
 function renderPage(records, titles, descriptions) {
   const { view, role, training } = uiState;
   const myRequests = training ? 'Спільні тестові заявки' : 'Мої заявки';
+  if (view === 'trash') return trashPage();
   if (view === 'projects' && canManageProjects()) return projectsPage();
   if (view === 'payments' && hasRole('accountant')) return paymentPage();
   if (view === 'teams' && role === 'administrator') return teamPage();

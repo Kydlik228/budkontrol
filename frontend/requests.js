@@ -170,10 +170,10 @@ function cancelRequestForm(r) {
     money(reported(r)) +
     '. Заявка зникне з робочих підсумків. Видалення не скасовує платежів чи проведень у 1С.</div>' : '';
   openModal('Видалити заявку №' + esc(requestNo(r)), form('<div class="notice"><b>' + esc(r.project) + '</b><p>' + esc(workSummary(r)) + ' · ' + money(r.amount) +
-    '</p></div><p>Заявка зникне з робочого реєстру та черги ПТО. Історія операцій збережеться.</p>' +
-    warning, 'Видалити заявку'));
+    '</p></div><p>Заявка зникне з робочого реєстру та черги ПТО. Відновити її можна протягом 7 діб. Історія операцій збережеться.</p>' +
+    warning + '<label><input type="checkbox" name="confirmDelete" required> Підтверджую видалення заявки №' + esc(requestNo(r)) + '</label>', 'Перемістити до кошика'));
   const submit = $('#actionForm button[type="submit"]');
   if (submit) submit.classList.add('danger');
-  attachForm(() => perform('/api/operation', requestPayload('cancelRequest', r), null, 'Заявку видалено.'));
+  attachForm(f => perform('/api/operation', requestPayload('cancelRequest', r, { confirmed: f.has('confirmDelete') }), null, 'Заявку переміщено до кошика.'));
 }
 export { cancelRequestForm, detail, requestForm };

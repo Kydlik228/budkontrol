@@ -102,7 +102,15 @@ for kind in ['car','materials','generator']:
  action(3,rid,'pay',amount=500,method='Готівка',date=today)
  assert db.get_request(rid)['outstanding_kop']==0
 rid=call(1,dict(work,clientId='cancel'))['id']
-action(1,rid,'cancelRequest')
+action(1,rid,'cancelRequest',expect=400)
+action(1,rid,'cancelRequest',confirmed=True)
+assert read(rid)['restoreUntil']
+action(3,rid,'restoreRequest',expect=403)
+action(5,rid,'restoreRequest',expect=404)
+action(1,rid,'restoreRequest')
+assert db.get_request(rid)['stage']=='new'
+action(1,rid,'restoreRequest',expect=409)
+action(1,rid,'cancelRequest',confirmed=True)
 assert not db.get_request(rid)
 notices=[json.loads(row[0]) for row in db.conn.execute("SELECT value FROM meta WHERE key LIKE 'notice:%'").fetchall()]
 assert any(n["uid"]==1 and "оплату" in n["text"] for n in notices)
@@ -124,14 +132,26 @@ assert db.get_request(rid)['paid_kop']==5000
 assert read(rid)['history'][-1]['role']=='Адміністратор'
 action(1,rid,'cancelRequest',expect=403)
 action(3,rid,'cancelRequest',expect=403)
-action(7,rid,'cancelRequest')
+action(7,rid,'cancelRequest',confirmed=True)
 assert not db.get_request(rid) and read(rid)['payments'][0]['amount']==50
 assert read(rid)['history'][-1]['role']=='Адміністратор'
+action(1,rid,'restoreRequest',expect=403)
+action(2,rid,'restoreRequest')
+assert db.get_request(rid)['paid_kop']==5000 and len(read(rid)['payments'])==1
+assert read(rid)['stage']=='approved'
 rid=call(1,dict(work,clientId='pto-cancel'))['id']
 action(5,rid,'cancelRequest',expect=404)
 action(2,rid,'approve',amount=150)
-action(2,rid,'cancelRequest')
+action(2,rid,'cancelRequest',confirmed=True)
 assert not db.get_request(rid) and read(rid)['stage']=='cancelled'
+from backend import operations
+key='v23:'+str(rid)
+extra=operations.get(db,key)
+extra['cancelledAt']=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=7)).isoformat()
+operations.put(db,key,extra)
+assert not read(rid)['restoreUntil']
+action(7,rid,'restoreRequest',expect=409)
+assert not db.get_request(rid)
 if os.getenv("UI_CHECK"):
  import subprocess
  settings.OFFICE_ADMINS={"7":"Example"}
