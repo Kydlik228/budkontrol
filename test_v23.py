@@ -32,6 +32,18 @@ work=dict(action='new',clientId='a',project='A',executor='X',workItems=[dict(tit
 call(5,work,expect=400)
 rid=call(1,work)['id']
 assert rid==call(1,work)['id']
+for kind,key in [('request',rid),('project','A')]:
+ a=dict(kind=kind,id=key,tab='first')
+ b=dict(a,tab='second')
+ other=3 if kind=='request' else 4
+ assert not call(2,a,'editors')['names']
+ assert call(other,b,'editors')['names']==['Tester2']
+ assert call(2,a,'editors')['names']==['Tester'+str(other)]
+ call(5,a,'editors',403)
+ call(other,dict(b,leave=True),'editors')
+ assert not call(2,a,'editors')['names']
+ call(2,dict(a,leave=True),'editors')
+call(2,dict(action='assign',name='A',engineer='Олег',previous='Обидва'),'project',409)
 version=read(rid)['version']
 action(2,rid,'return',note='fix',workFlags=[1])
 assert read(rid)['workFlags']==[1]

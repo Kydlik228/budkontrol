@@ -29,6 +29,8 @@ def project(db,u,p):
     name=" ".join(p["name"].split())
     if p.get("action")=="assign":
         if role not in ("administrator","manager","pto") or not any(x["name"]==name for x in db.list_projects()): raise ValueError("Перевірте права і назву")
+        if "previous" in p and p["previous"]!=team(db,name):
+            raise Rejected(409,"Інший працівник уже змінив команду об’єкта. Перевірте оновлені дані.")
     else: db.add_project(name,u["full_name"])
     put(db,'project:'+name,eng)
     return {"ok":True}

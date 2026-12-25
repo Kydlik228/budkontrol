@@ -179,7 +179,7 @@ function projectsPage(){
 function setupProjectForm(){
  if(view!=='projects')return;
  const f=$('#addProjectForm');if(f)f.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(f);perform('/api/project',{name:fd.get('name'),engineer:activeEngineer()||fd.get('engineer')},null,'Об’єкт додано.')});
- document.querySelectorAll('form[data-project-assign]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form);perform('/api/project',{action:'assign',name:form.dataset.projectAssign,engineer:fd.get('engineer')},null,'Команду об’єкта збережено.')}));
+ document.querySelectorAll('form[data-project-assign]').forEach(form=>form.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form);perform('/api/project',{action:'assign',name:form.dataset.projectAssign,previous:projectCatalog.find(p=>p.name===form.dataset.projectAssign)?.engineer,engineer:fd.get('engineer')},null,'Команду об’єкта збережено.')}));
 }
 
 
@@ -308,6 +308,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.dataset?.pay)paymentDrafts[e.target.dataset.pay]=e.target.value});
 $('#menuToggle').addEventListener('click',()=>$('.sidebar').classList.toggle('open'));$('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog'))$('#dialog').close()});$('#dialog').addEventListener('close',clearReceiptPreviews);
+let editing=null;
 let token=sessionStorage.getItem('bkSession'),last='',busy=false,seq=0;
 function clearSession(){sessionStorage.removeItem('bkPreviousTest');sessionStorage.removeItem('bkSession');sessionStorage.removeItem('bkRole');location.reload()}
 async function api(url,data){
@@ -329,7 +330,7 @@ async function refresh(force=false){
  if(seq!==n)return;
  const key=JSON.stringify([x.user,x.requests,x.projects,x.directory,x.staff,x.members,x.contacts]);
  if(last&&role!==x.user.role){location.reload();return}
- if(!force&&(busy||fullPayments.size||$('#dialog').open||document.activeElement.matches('input,textarea,select')||Array.from(document.querySelectorAll('[data-pay]')).some(el=>el.value)))return;
+ if(!force&&(busy||editing||fullPayments.size||$('#dialog').open||document.activeElement.matches('input,textarea,select')||Array.from(document.querySelectorAll('[data-pay]')).some(el=>el.value)))return;
  if(force||last!==key){
  if(last&&role!==x.user.role){location.reload();return}
  training=!!x.user.tester;
@@ -435,6 +436,7 @@ async function perform(path,p,fd,message,open=false){
     const reader=new FileReader();reader.onload=()=>resolve({name:f.name,data:reader.result.split(',')[1]});reader.onerror=()=>reject(Error('Не вдалося прочитати файл'));reader.readAsDataURL(f)
   })));
   const result=await api(path,p);
+  endEdit();
   $('#dialog').close();last='';delete paymentDrafts[p.id];
   try{await refresh(true);if(open&&result.id){const r=scoped().find(r=>r.id===result.id);if(r)detail(r)}notify(message)}
   catch{notify('Збережено. Оновіть сторінку.')}
@@ -479,3 +481,53 @@ if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{
   }).catch(()=>{img.alt='Фото недоступне'})
  }
 }).observe(document.body,{childList:true,subtree:true});
+
+// Only announce active editors. Viewing a request never marks it as being edited.
+function announceEdit(kind,id,host){
+ if(!host||!id||!token)return;
+ if(editing?.host===host&&editing.id===id)return;
+ endEdit();
+ const banner=document.createElement('div');
+ banner.className='notice';banner.hidden=true;banner.setAttribute('role','status');
+ banner.style.cssText='background:#fff3cd;color:#794800;border:1px solid #e6bb55;padding:9px;border-radius:8px;white-space:normal';
+ host.prepend(banner);
+ const state=editing={host,id,banner,data:{kind,id,tab:crypto.randomUUID()}};
+ const check=async()=>{
+  if(editing!==state)return;
+  if(!host.isConnected||host.closest('dialog:not([open])'))return endEdit();
+  if(state.pending)return;
+  state.pending=true;
+  try{
+   const res=await fetch('/api/editors',{method:'POST',headers:requestHeaders(),body:JSON.stringify(state.data)});
+   if(!res.ok)throw Error();
+   const {names}=await res.json();
+   if(state!==editing)return;
+   banner.textContent=names.length?'⚠️ Зараз '+(names.length===1?'редагує':'редагують')+': '+names.join(', ')+'. Перед збереженням узгодьте зміни.':'';
+   banner.hidden=!names.length;
+  }catch{banner.textContent='Не вдалося перевірити, хто ще редагує запис.';banner.hidden=false}
+  finally{state.pending=false}
+ };
+ state.timer=setInterval(check,5000);check();
+}
+function endEdit(){
+ const old=editing;if(!old)return;
+ editing=null;clearInterval(old.timer);old.banner.remove();
+ fetch('/api/editors',{method:'POST',headers:requestHeaders(),body:JSON.stringify({...old.data,leave:true}),keepalive:true}).catch(()=>{});
+}
+if(typeof window!=='undefined'){
+ window.addEventListener('pagehide',endEdit);
+ $('#dialog').addEventListener('close',endEdit);
+ document.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-act][data-id]');
+  if(btn&&['edit','cancelRequest','ptoEdit','editReport','transferReport','correct1c','post1c','approve','return','report','acceptReport','rejectReport','refund','pay'].includes(btn.dataset.act)&&$('#dialog').open)
+   announceEdit('request',Number(btn.dataset.id),$('#dialog #actionForm'));
+  if(editing&&!editing.host.isConnected)endEdit();
+ });
+ document.addEventListener('focusin',e=>{
+  const form=e.target.closest('form[data-project-assign]');
+  const id=Number(e.target.dataset.pay||e.target.dataset.full);
+  if(form)announceEdit('project',form.dataset.projectAssign,form.parentElement);
+  else if(id)announceEdit('request',id,e.target.closest('td'));
+  else if(editing&&!editing.host.closest('dialog')&&!editing.host.contains(e.target))endEdit();
+ });
+}
