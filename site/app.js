@@ -332,32 +332,31 @@ async function refresh(force=false){
  currentUser=x.user;members=x.members||[];staff=x.staff||[];requests=x.requests;directory=x.directory;projectCatalog=x.projects;projects=x.projects.map(p=>p.name);
 
  const picker=$('#role'),testPicker=$('#testRole'),admin=x.user.office_admin;
- const workKey='bkWork:'+x.user.tg_id;
- const work=admin?(role==='administrator'?'administrator':role==='pto'&&!training?'officePto':''):'';
- const previous=admin?(sessionStorage.getItem(workKey)==='officePto'?'officePto':'administrator'):'';
- picker.hidden=picker.disabled=!admin;
- testPicker.hidden=testPicker.disabled=!x.user.can_test;
- picker.innerHTML=admin?'<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option>':'';
- testPicker.innerHTML=x.user.can_test?'<option value=""'+(!admin&&x.user.training_only?' disabled':'')+'>'+(training?'Вийти з тесту':'Тестова роль')+'</option>'+Object.entries(roles).filter(([v])=>v!=='administrator').map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join(''):'';
+ const showRoles=!!admin&&!training&&role==='administrator';
+ const enterAdmin=$('#enterAdmin');
+ enterAdmin.style.display=admin&&!showRoles?'flex':'none';
+ enterAdmin.onclick=()=>{if(admin)switchMode('administrator')};
+ picker.hidden=picker.disabled=testPicker.hidden=testPicker.disabled=!showRoles;
+ picker.innerHTML=showRoles?'<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option>':'';
+ testPicker.innerHTML=showRoles?'<option value="">Тестова роль</option>'+Object.entries(roles).filter(([v])=>v!=='administrator').map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join(''):'';
  function resetMenus(){
-   picker.value=training?previous:work;
-   testPicker.value=training?role:'';
+   picker.value='administrator';
+   testPicker.value='';
  }
  resetMenus();
  function switchMode(next){
    if(busy||((fullPayments.size||[...document.querySelectorAll('[data-pay]')].some(el=>el.value))&&!confirm('Незбережені суми буде втрачено. Змінити роль?'))){resetMenus();return}
    if(training)sessionStorage.setItem('bkPreviousTest',role);
-   if(admin)sessionStorage.setItem(workKey,['officePto','administrator'].includes(next)?next:work||previous);
    sessionStorage.setItem('bkRole',next);location.reload();
  }
  picker.onchange=()=>switchMode(picker.value);
- testPicker.onchange=()=>switchMode(testPicker.value||previous);
+ testPicker.onchange=()=>{if(testPicker.value)switchMode(testPicker.value)};
  const mode=$('#registerMode'),toggle=$('#switchRegister');
- mode.hidden=!admin;
+ mode.hidden=!showRoles&&!(training&&(admin||!x.user.training_only));
  mode.dataset.live=String(!training);
  $('#modeInfo').textContent=training?'Тестові заявки':roles[role]+' · Робочі дані';
  toggle.textContent=training?'Повернутися до роботи':'До тестових заявок';
- toggle.onclick=()=>switchMode(training?previous:sessionStorage.getItem('bkPreviousTest')||'foreman');
+ toggle.onclick=()=>switchMode(training?(admin?'administrator':''):sessionStorage.getItem('bkPreviousTest')||'foreman');
  $('#who').textContent=(x.user.tester?'🟥 ТЕСТ · ':'')+x.user.name+' · '+roles[role];
  render();last=key;
 
