@@ -64,6 +64,46 @@ BLOCKED_ROLES = {"pending", "blocked"}
 DB: bk_bot.Database | None = None
 
 
+TEST_ID = os.getenv("BK_TEST_TG_ID","").strip()
+TEST_ROLES = {"foreman","manager","pto","accountant","engineerS","engineerO"}
+TEST_DB = None
+
+
+def resolve_tester(db):
+    global TEST_ID
+    name = os.getenv("BK_TEST_NAME", "").strip().casefold()
+    if not name or TEST_ID:
+        return
+    key = "training_uid:" + name
+    with db.lock:
+        row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        if not row:
+            matches = [u for u in db.list_users(only_active=False)
+                       if u["full_name"].strip().casefold() == name]
+            uid = str(matches[0]["tg_id"]) if len(matches)==1 and matches[0]["active"] and matches[0]["role"] not in BLOCKED_ROLES else ""
+            db.conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT DO NOTHING", (key,uid))
+            row = db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        TEST_ID = row[0]
+        print("Training account:", "matched" if TEST_ID else "no unique active match", flush=True)
+
+
+def office_db(user):
+    if user.get("tester"):
+        return TEST_DB
+    return get_database()
+
+
+def test_identity(user, requested):
+    global TEST_DB
+    role = requested if requested in TEST_ROLES else "foreman"
+    with get_database().lock:
+        if TEST_DB is None:
+            db = bk_bot.Database(DB_PATH.parent / ("training-" + TEST_ID + ".sqlite"), training=True)
+            db.upsert_user(user["tg_id"], "", user["full_name"], "foreman", "Саша")
+            TEST_DB = db
+    return dict(user, tester=True, role=role, engineer=bk_bot.engineer_for_role(role) or "Саша")
+
+
 def get_database() -> bk_bot.Database:
     global DB
     if DB is None:
@@ -240,6 +280,15 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         token=self.headers.get("X-Web-Session")
         if token:
             u=database.web_user(token)
+            if u and str(u["tg_id"]) == TEST_ID:
+                requested = self.headers.get("X-Test-Role")
+                u = dict(u, can_test=True)
+                if requested in TEST_ROLES:
+                    u = test_identity(u, requested)
+                elif requested:
+                    return None, 403
+            elif self.headers.get("X-Test-Role"):
+                return None, 403
             return (dict(u,source="browser"),200) if u else (None,401)
         init_data = self.headers.get("X-Telegram-Init-Data", "")
         if init_data:
@@ -295,9 +344,9 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         if path == "/api/office":
             u,status=self.authenticate()
             if not u or u["source"]!="browser":
-                self.send_json(401,{"error":"Введіть новий код із бота."})
+                self.send_json(403 if status==403 else 401,{"error":"Введіть новий код із бота."})
                 return
-            db=get_database()
+            db=office_db(u)
             with db.lock:
                 db.conn.execute("BEGIN")
                 try: result=db.build_snapshot(u)
@@ -317,7 +366,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             if not user:
                 self.send_json(status, {"error": "Немає доступу" if status == 403 else "Unauthorized"})
                 return
-            self.send_json(200, {"items": get_database().list_projects()})
+            self.send_json(200, {"items": office_db(user).list_projects()})
             return
 
         if path == "/api/requests":
@@ -329,7 +378,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             search = (qs.get("q", [""])[0] or "").strip().lower()
 
             db_user = None if user["source"] == "site" else user
-            raw_items = get_database().list_requests(user=db_user)
+            raw_items = office_db(user).list_requests(user=db_user)
             items = [serialize_request(r) for r in raw_items]
 
             if status_filter and status_filter != "all":
@@ -353,7 +402,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             if user["role"] not in ADMIN_ROLES:
                 self.send_json(403, {"error": "Потрібна роль Керівник / ПТО / Бухгалтерія"})
                 return
-            snap = get_database().build_snapshot()
+            snap = office_db(user).build_snapshot()
             raw = json.dumps(snap, ensure_ascii=False, indent=2).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -397,6 +446,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
                 if parsed.path=="/api/logout":
                     with db.lock: db.conn.execute("DELETE FROM web_access WHERE digest=?",(bk_bot.web_digest(self.headers["X-Web-Session"]),))
                 else:
+                    db=office_db(u)
                     a=b["action"]
                     role=u["role"]
                     i=int(b.get("id",0))
@@ -463,9 +513,9 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             return self.send_json(403,{"error":"Потрібен кабінет прораба"})
         if body.get("edit_id"):
             i=int(body["edit_id"])
-            if user["role"]!="foreman" or not any(r["id"]==i and r["project"]==object_name and r["due_date"]==due_date for r in get_database().list_requests(user)):
+            if user["role"]!="foreman" or not any(r["id"]==i and r["project"]==object_name and r["due_date"]==due_date for r in office_db(user).list_requests(user)):
                 return self.send_json(403,{"error":"Неможливо змінити об’єкт або дату під час виправлення."})
-            try: get_database().resubmit_request(i,user,executor,work_items,description)
+            try: office_db(user).resubmit_request(i,user,executor,work_items,description)
             except ValueError as e: return self.send_json(400,{"error":str(e)})
             return self.send_json(200,{"id":i})
         actor = dict(user)
@@ -475,7 +525,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
             actor["tg_id"] = None
 
         try:
-            created = get_database().create_request(
+            created = office_db(user).create_request(
                 user=actor,
                 project=object_name,
                 executor=executor,
@@ -497,6 +547,8 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
 
 def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
+        "can_test": bool(user.get("can_test")),
+        "tester": bool(user.get("tester")),
         "tg_id": user.get("tg_id"),
         "name": user.get("full_name") or "",
         "role": user.get("role") or "",
@@ -506,7 +558,7 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    get_database()
+    resolve_tester(get_database())
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
     print(f"[WEB] Site (v9): /  |  Mini App: /webapp  |  API: /api/requests  |  Snapshot: /api/backup/snapshot", flush=True)

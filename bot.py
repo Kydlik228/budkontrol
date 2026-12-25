@@ -412,14 +412,14 @@ def parse_work_lines(text: str) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 
 class Database:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, training=False) -> None:
         self.path = path
         self.lock = threading.RLock()
         DATA_DIR.mkdir(parents=True, exist_ok=True)
         UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
-        from storage import open_database
-        self.conn = open_database(path)
+        from storage import open_database, open_sqlite
+        self.conn = open_sqlite(path) if training else open_database(path)
         self._init_schema()
 
     def web_token(self, uid, kind="code"):

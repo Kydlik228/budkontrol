@@ -17,8 +17,8 @@ def mini():
  k=hmac.digest(b'WebAppData',b'test','sha256')
  p['hash']=hmac.new(k,('\n'.join(f'{a}={p[a]}' for a in sorted(p))).encode(),hashlib.sha256).hexdigest()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
-def call(path,body=None,t=''):
- req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t})
+def call(path,body=None,t='',role=''):
+ req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role})
  return json.load(http.urlopen(req))
 def login(i):
  code=d.web_token(i)
@@ -37,6 +37,24 @@ call('action',dict(action='approve',amount=155,id=i),login(3))
 call('action',dict(action='pay',amount=12,id=i),login(4))
 assert d.get_request(i)['paid_kop']==1200
 import subprocess
+os.environ['BK_TEST_NAME']='Test5'
+api.resolve_tester(d)
+assert api.TEST_ID=='5'
+tester=login(5)
+assert not call('office',t=tester,role='manager')['requests']
+assert call('office',t=tester)['user']['can_test']
+assert not call('office',t=tester)['user']['tester']
+try: call('office',t=f,role='manager')
+except http.HTTPError as ex: assert ex.code==403
+else: raise AssertionError('unauthorized role change')
+call('action',dict(action='project',name='Training'),tester,'manager')
+ti=call('requests',dict(object_name='Training',items='Sandbox',amount=100),tester,'foreman')['id']
+call('action',dict(action='approve',amount=100,id=ti),tester,'pto')
+call('action',dict(action='pay',amount=10,id=ti),tester,'accountant')
+for role in api.TEST_ROLES:
+ assert call('office',t=tester,role=role)['user']['role']==role
+assert api.TEST_DB.get_request(ti)['paid_kop']==1000
+assert d.get_user(5)['role']=='foreman' and len(d.list_requests())==3
 subprocess.run(['node','test_ui.cjs',base,m,f],check=True)
 print('PASS')
 server.shutdown()

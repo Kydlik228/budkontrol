@@ -111,6 +111,10 @@ def open_database(path):
         return db
     if path.with_suffix(".postgres-active").exists():
         raise RuntimeError("PostgreSQL required. Refusing stale SQLite fallback.")
+    return open_sqlite(path)
+
+
+def open_sqlite(path):
     db = sqlite3.connect(str(path), check_same_thread=False, timeout=30, isolation_level=None)
     db.row_factory = sqlite3.Row
     db.executescript("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;"+DDL)

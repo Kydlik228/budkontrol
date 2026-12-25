@@ -78,7 +78,7 @@ const icons={dashboard:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="
 const headings={dashboard:'Огляд',registry:'Реєстр заявок',queue:'Погодження заявок',payments:'Оплата для бухгалтерії',issued:'Видано',reported:'Відзвітовано',reports:'Звіти',history:'Історія операцій',projects:'Об’єкти',teams:'Прораби та інженери',backup:'Резервні копії',help:'Про демоверсію'};
 function navItems(){return role==='foreman'?['dashboard','registry','reports']:['dashboard','registry',...(role==='pto'?['queue','reports']:role==='accountant'?['payments','reports']:[]),'issued','reported','history',...(canManageProjects()?['projects']:[]),...(role==='manager'?['backup']:[])]}
 function renderNav(){const counts={queue:scoped().filter(r=>r.stage==='new').length,payments:scoped().filter(r=>r.stage==='approved'&&due(r)>0).length,reports:scoped().filter(r=>role==='pto'?pending(r)>0:role==='accountant'?available(r)>0:outstanding(r)>0).length};$('#nav').innerHTML=navItems().map(v=>'<button class="nav-btn '+(view===v?'active':'')+'" data-view="'+v+'"><svg viewBox="0 0 24 24">'+icons[v]+'</svg>'+ (role==='foreman'&&v==='registry'?'Мої заявки':role==='foreman'&&v==='reports'?'Відзвітуватися':role==='foreman'&&v==='dashboard'?'Головна':headings[v])+(counts[v]?' <span class="count">'+counts[v]+'</span>':'')+'</button>').join('');
-$('#crumb').textContent=role==='foreman'?'Кабінет прораба':headings[view];$('#role').value=role;$('#avatar').textContent=roles[role][0];document.body.dataset.role=role;const person=$('#foremanAccount');if(person){person.hidden=true;person.disabled=true;person.innerHTML=employees().map(n=>'<option '+(n===people.foreman?'selected':'')+'>'+esc(n)+'</option>').join('')}}
+$('#crumb').textContent=role==='foreman'?'Кабінет прораба':headings[view];$('#role').value=$('#role').dataset.mode==='work'?'':role;$('#avatar').textContent=roles[role][0];document.body.dataset.role=role;const person=$('#foremanAccount');if(person){person.hidden=true;person.disabled=true;person.innerHTML=employees().map(n=>'<option '+(n===people.foreman?'selected':'')+'>'+esc(n)+'</option>').join('')}}
 const stat=(label,value,small,icon,warn=false)=>'<div class="stat '+(warn?'warn':'')+'"><div class="stat-label">'+label+'<span class="stat-icon">'+icon+'</span></div><div class="stat-value">'+value+'</div><small>'+small+'</small></div>';
 const heading=(title,desc,btn='')=>'<div class="heading"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+btn+'</div>';
 const newBtn=()=>role==='foreman'?'<button class="btn primary" data-act="new">＋ Нова заявка</button>':'';
@@ -186,9 +186,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-view
 $('#menuToggle').onclick=()=>$('.sidebar').classList.toggle('open');
 
 let token=sessionStorage.getItem('bkSession'),last='',busy=false,seq=0;
-function clearSession(){sessionStorage.removeItem('bkSession');location.reload()}
+function clearSession(){sessionStorage.removeItem('bkSession');sessionStorage.removeItem('bkRole');location.reload()}
 async function api(url,data){
- const res=await fetch(url,{method:data?'POST':'GET',cache:'no-store',headers:{'X-Web-Session':token||'','Content-Type':'application/json'},body:JSON.stringify(data)});
+ const res=await fetch(url,{method:data?'POST':'GET',cache:'no-store',headers:{'X-Web-Session':token||'','X-Test-Role':sessionStorage.getItem('bkRole')||'','Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(res.status===403&&url==='/api/office'&&sessionStorage.getItem('bkRole')){clearSession();throw Error('Тестовий доступ завершено')}
  if(res.status===401&&token){clearSession();throw Error('Сесія завершена')}
  const obj=await res.json();if(!res.ok)throw Error(obj.error||'Помилка сервера');return obj
 }
@@ -203,8 +204,20 @@ async function refresh(force=false){
  role=x.user.role;people[role]=x.user.name;
  requests=x.requests;directory=x.directory;projectCatalog=x.projects;projects=x.projects.map(p=>p.name);
  for(const r of requests)if(!projects.includes(r.project))projects.push(r.project);
- $('#who').textContent=x.user.name+' · '+roles[role];
+ const picker=$('#role');
+ picker.hidden=picker.disabled=!x.user.can_test;
+ picker.dataset.mode=x.user.tester?'test':'work';
+ if(x.user.can_test){
+   picker.innerHTML='<option value="">Робочий кабінет</option>'+Object.entries(roles).map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join('');
+ }
+ picker.onchange=()=>{
+   if(busy){picker.value=role;return}
+   if([...document.querySelectorAll('[data-pay]')].some(el=>el.value)&&!confirm('Незбережені суми буде втрачено. Змінити роль?')){picker.value=role;return}
+   sessionStorage.setItem('bkRole',picker.value);location.reload();
+ };
+ $('#who').textContent=(x.user.tester?'🧪 Тест · ':'')+x.user.name+' · '+roles[role];
  render();last=key;
+ if(x.user.can_test&&!x.user.tester)picker.value='';
  $('#login').hidden=true;$('.shell').style.display='';
  }
  $('#sync').textContent='Оновлено '+new Date().toLocaleTimeString('uk-UA')
