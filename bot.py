@@ -133,6 +133,7 @@ def parse_admin_ids(raw: str) -> set[int]:
 
 
 ADMIN_IDS = parse_admin_ids(os.environ.get("ADMIN_IDS", ""))
+TRAINING_ACCOUNTS = json.loads(os.getenv("BK_TRAINING_ACCOUNTS") or "{}")
 
 
 def load_or_create_admin_pin() -> str:
@@ -436,6 +437,9 @@ class Database:
             if not row: return None
             if exchange and not self.conn.execute("DELETE FROM web_access WHERE digest=?",(digest,)).rowcount: return None
             user=self.get_user(row[0])
+            uid = str(row[0])
+            if uid in TRAINING_ACCOUNTS and (not user or (user["active"] and user["role"]=="pending")):
+                return dict(tg_id=row[0], full_name=TRAINING_ACCOUNTS[uid], training_only=True)
             return user if user and user["active"] and user["role"] in ROLE_LABELS and user["role"] not in ("pending","blocked") else None
 
 
@@ -1724,6 +1728,11 @@ class BudKontrolBot:
         chat_id = int(chat["id"])
         text = (msg.get("text") or "").strip()
 
+        if text == "/site" and str(tid) in TRAINING_ACCOUNTS:
+            account = self.db.get_user(tid)
+            if not account or (account["active"] and account["role"] != "blocked"):
+                self.send(chat_id, "Вхід на сайт · код на 5 хвилин. Нікому не передавайте його.\n<code>"+self.db.web_token(tid)+"</code>")
+                return
         if text.startswith("/start"):
             parts = text.split(maxsplit=1)
             self.handle_start(chat_id, tg_user, parts[1] if len(parts) > 1 else "")

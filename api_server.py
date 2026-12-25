@@ -66,7 +66,7 @@ DB: bk_bot.Database | None = None
 
 TEST_ID = os.getenv("BK_TEST_TG_ID","").strip()
 TEST_ROLES = {"foreman","manager","pto","accountant","engineerS","engineerO"}
-TEST_DB = None
+TEST_DBS = {}
 
 
 def resolve_tester(db):
@@ -89,18 +89,18 @@ def resolve_tester(db):
 
 def office_db(user):
     if user.get("tester"):
-        return TEST_DB
+        return TEST_DBS[str(user["tg_id"])]
     return get_database()
 
 
 def test_identity(user, requested):
-    global TEST_DB
+    uid = str(user["tg_id"])
     role = requested if requested in TEST_ROLES else "foreman"
     with get_database().lock:
-        if TEST_DB is None:
-            db = bk_bot.Database(DB_PATH.parent / ("training-" + TEST_ID + ".sqlite"), training=True)
+        if uid not in TEST_DBS:
+            db = bk_bot.Database(DB_PATH.parent / ("training-" + uid + ".sqlite"), training=True)
             db.upsert_user(user["tg_id"], "", user["full_name"], "foreman", "Саша")
-            TEST_DB = db
+            TEST_DBS[uid] = db
     return dict(user, tester=True, role=role, engineer=bk_bot.engineer_for_role(role) or "Саша")
 
 
@@ -280,9 +280,11 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
         token=self.headers.get("X-Web-Session")
         if token:
             u=database.web_user(token)
-            if u and str(u["tg_id"]) == TEST_ID:
+            if u and (str(u["tg_id"]) == TEST_ID or str(u["tg_id"]) in bk_bot.TRAINING_ACCOUNTS):
                 requested = self.headers.get("X-Test-Role")
                 u = dict(u, can_test=True)
+                if not requested and u.get("training_only"):
+                    requested = "foreman"
                 if requested in TEST_ROLES:
                     u = test_identity(u, requested)
                 elif requested:
@@ -547,6 +549,7 @@ class BudKontrolHandler(BaseHTTPRequestHandler):
 
 def _public_user(user: dict[str, Any]) -> dict[str, Any]:
     return {
+        "training_only": bool(user.get("training_only")),
         "can_test": bool(user.get("can_test")),
         "tester": bool(user.get("tester")),
         "tg_id": user.get("tg_id"),
@@ -559,6 +562,7 @@ def _public_user(user: dict[str, Any]) -> dict[str, Any]:
 
 def main() -> None:
     resolve_tester(get_database())
+    print("Additional training profiles:", len(bk_bot.TRAINING_ACCOUNTS), flush=True)
     server = ThreadingHTTPServer((HOST, PORT), BudKontrolHandler)
     print(f"[WEB] BudKontrol API v2 listening on http://{HOST}:{PORT}", flush=True)
     print(f"[WEB] Site (v9): /  |  Mini App: /webapp  |  API: /api/requests  |  Snapshot: /api/backup/snapshot", flush=True)

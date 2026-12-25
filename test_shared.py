@@ -53,8 +53,19 @@ call('action',dict(action='approve',amount=100,id=ti),tester,'pto')
 call('action',dict(action='pay',amount=10,id=ti),tester,'accountant')
 for role in api.TEST_ROLES:
  assert call('office',t=tester,role=role)['user']['role']==role
-assert api.TEST_DB.get_request(ti)['paid_kop']==1000
+assert api.TEST_DBS["5"].get_request(ti)['paid_kop']==1000
 assert d.get_user(5)['role']=='foreman' and len(d.list_requests())==3
+bot.TRAINING_ACCOUNTS={"6":"Tester"}
+guest=login(6)
+assert call("office",t=guest)["user"]["training_only"]
+for role in api.TEST_ROLES:
+    snapshot=call("office",t=guest,role=role)
+    assert snapshot["user"]["role"]==role and not snapshot["requests"]
+assert not d.get_user(6)
+d.upsert_user(6,"","Tester","pending")
+assert call("office",t=guest)["user"]["tester"]
+d.upsert_user(6,"","Tester","blocked",active=0)
+assert not d.web_user(guest)
 subprocess.run(['node','test_ui.cjs',base,m,f],check=True)
 print('PASS')
 server.shutdown()

@@ -208,7 +208,7 @@ async function refresh(force=false){
  picker.hidden=picker.disabled=!x.user.can_test;
  picker.dataset.mode=x.user.tester?'test':'work';
  if(x.user.can_test){
-   picker.innerHTML='<option value="">Робочий кабінет</option>'+Object.entries(roles).map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join('');
+   picker.innerHTML=(x.user.training_only?'':'<option value="">Робочий кабінет</option>')+Object.entries(roles).map(([v,n])=>'<option value="'+v+'">Тест · '+n+'</option>').join('');
  }
  picker.onchange=()=>{
    if(busy){picker.value=role;return}
