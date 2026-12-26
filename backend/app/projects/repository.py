@@ -15,11 +15,11 @@ class ProjectRepository:
 
     def exists(self, name: str) -> bool:
         with self.db.lock:
-            return bool(self.db.conn.execute("SELECT 1 FROM projects WHERE name=?", (name,)).fetchone())
+            return bool(self.db.conn.execute("SELECT 1 FROM projects WHERE name=%s", (name,)).fetchone())
 
     def add(self, name: str, added_by: str, created_at: str) -> dict[str, Any]:
         with self.db.lock:
             return dict(self.db.conn.execute(
-                "INSERT INTO projects(name, added_by, created_at) VALUES(?, ?, ?) RETURNING *",
+                "INSERT INTO projects(name, added_by, created_at) VALUES(%s, %s, %s) RETURNING *",
                 (name, added_by, created_at),
             ).fetchone())

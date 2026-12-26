@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -20,7 +20,6 @@ def parse_ids(raw: Any) -> set[int]:
 
 class Settings(BaseSettings):
     # --- База даних ---
-    STORAGE: Literal["", "postgres", "sqlite"] = Field("", validation_alias="BK_STORAGE")
     DATABASE_URL: str = ""
 
     # --- Вебсервер ---
@@ -33,7 +32,6 @@ class Settings(BaseSettings):
 
     # --- Файли та резервні копії ---
     DATA_DIR: Path = Path("data")
-    DB_PATH: Path = Path("budkontrol.db")
     BACKUP_INTERVAL_HOURS: float = 3.0
     BACKUP_KEEP_COUNT: int = 20
 
@@ -73,11 +71,6 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    @field_validator("STORAGE", mode="before")
-    @classmethod
-    def normalize_storage(cls, value: Any) -> Any:
-        return value.strip().lower() if isinstance(value, str) else value
-
     @field_validator("ADMIN_IDS", mode="before")
     @classmethod
     def split_admin_ids(cls, value: Any) -> frozenset[int]:
@@ -101,18 +94,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def resolve_paths(self) -> Settings:
         """Відносні шляхи рахуються від кореня репозиторію."""
-        db_path_given = "DB_PATH" in self.model_fields_set
         self.DATA_DIR = (ROOT_DIR / self.DATA_DIR).resolve()
-        self.DB_PATH = ((ROOT_DIR if db_path_given else self.DATA_DIR) / self.DB_PATH).resolve()
         self.SITE_DIR = (ROOT_DIR / self.SITE_DIR).resolve()
         if not self.SITE_DIR.exists() and self.SITE_DIR.name == "site":
             self.SITE_DIR = ROOT_DIR / "frontend" / "dist"
         return self
-
-    @property
-    def use_postgres(self) -> bool:
-        """BK_STORAGE має пріоритет; без нього PostgreSQL вмикає DATABASE_URL."""
-        return self.STORAGE == "postgres" or (not self.STORAGE and bool(self.DATABASE_URL))
 
     @property
     def UPLOADS_DIR(self) -> Path:

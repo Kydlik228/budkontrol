@@ -14,7 +14,6 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONUTF8=1 \
     DATA_DIR=/app/data \
-    DB_PATH=/app/data/budkontrol.db \
     SITE_DIR=/app/frontend/dist \
     WEB_HOST=0.0.0.0 \
     WEB_PORT=8080

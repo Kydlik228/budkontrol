@@ -1,6 +1,4 @@
 """Бот без справжнього Telegram: відповіді, запит на доступ, сповіщення; резервні копії сервера."""
-import os
-import tempfile
 import time
 import unittest
 from datetime import datetime, timezone
@@ -12,13 +10,12 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.methods import GetChat, SendMessage
 from aiogram.types import Chat, ReplyKeyboardRemove
 
-tmp = tempfile.TemporaryDirectory()
-os.environ.update(
-    DB_PATH=tmp.name + "/bot.db", DATA_DIR=tmp.name, BOT_TOKEN="test", BK_ENV_FILE=os.devnull,
-    BK_STORAGE="sqlite", BK_MINI_URL="https://example.test/webapp/", ADMIN_IDS="50",
+from tests.environment import prepare
+
+prepare(
+    BK_MINI_URL="https://example.test/webapp/", ADMIN_IDS="50",
     BK_OFFICE_ADMINS='{"1":"Адміністратор","2":"Другий"}', BK_PROTECTED_PTO_ADMINS="1",
 )
-os.environ.pop("DATABASE_URL", None)
 
 from app.backups import scheduler  # noqa: E402
 from app.core.config import settings  # noqa: E402
@@ -62,7 +59,7 @@ class FakeSession(BaseSession):
 class BotTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
-        cls.services = build_services(Database(settings.DB_PATH))
+        cls.services = build_services(Database())
         cls.dispatcher = create_dispatcher(cls.services)
 
     @classmethod
@@ -191,7 +188,7 @@ class BotTests(unittest.IsolatedAsyncioTestCase):
             time.sleep(0.05)
         worker.stop()
         self.assertGreater(scheduler.seconds_until_next(), settings.BACKUP_INTERVAL_HOURS * 3600 - 60)
-        self.assertEqual(len(list(settings.BACKUPS_DIR.glob("budkontrol-*.db"))), 1)
+        self.assertEqual(len(list(settings.BACKUPS_DIR.glob("budkontrol-*.zip"))), 1)
 
 
 if __name__ == "__main__":

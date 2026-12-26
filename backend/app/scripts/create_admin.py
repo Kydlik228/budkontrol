@@ -8,7 +8,6 @@ import getpass
 import sys
 
 from app.auth.permissions import office_admin_ids
-from app.core.config import settings
 from app.core.database import Database
 from app.core.factories import build_services
 
@@ -31,7 +30,7 @@ def main() -> None:
     parser.add_argument("--id", help="ID з BK_OFFICE_ADMINS")
     uid = choose_admin(parser.parse_args().id)
 
-    db = Database(settings.DB_PATH)
+    db = Database()
     services = build_services(db)
     try:
         current = services.credentials.repo.get(uid)

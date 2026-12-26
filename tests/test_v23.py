@@ -1,12 +1,10 @@
-import os, tempfile, base64, json, uuid, datetime
-from pathlib import Path
+import base64, json, datetime
 import urllib.request as http, urllib.error
-tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',BK_STORAGE='sqlite')
-os.environ.pop('DATABASE_URL',None)
+from tests.environment import prepare
+prepare()
 from app.common.dates import today_kyiv
 from app.core.config import settings
-from app.core.deps import get_live_services, get_training_services
+from app.core.deps import get_live_services
 from tests.live_server import LiveServer
 db=get_live_services()
 tokens={}

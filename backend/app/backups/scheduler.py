@@ -22,7 +22,7 @@ def seconds_until_next() -> float:
 
 def save_backup() -> None:
     # Окреме з'єднання: поки пишеться копія, сайт працює без затримок.
-    db = Database(settings.DB_PATH)
+    db = Database()
     try:
         path, _ = build_services(db).backups.save_to_disk()
     finally:

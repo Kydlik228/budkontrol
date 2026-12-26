@@ -100,7 +100,7 @@ poetry run python -m app.scripts.create_admin
 
 Сайт запускається окремо, див. «Фронтенд». Опис API з можливістю пробних запитів: http://localhost:8000/docs (вмикає `API_DOCS=true`). Там українською описано кожен роут, поля й порядок кроків. Загальні тексти лежать у `core/openapi.py`, а описи роутів поруч із самими роутами.
 
-Усі налаштування описані в `backend/.env.example`. Тести файл `.env` не читають і працюють у тимчасовому SQLite.
+Усі налаштування описані в `backend/.env.example`. Тести файл `.env` не читають і створюють собі окрему тимчасову базу.
 
 У контейнері `localhost` означає сам контейнер: для `docker compose` на Mac вкажіть у DATABASE_URL хост `host.docker.internal`.
 
@@ -114,7 +114,7 @@ poetry run alembic upgrade head
 poetry run alembic check
 ```
 
-Доки застосунок підтримує SQLite, ту саму зміну внесіть у `backend/app/core/schema.sql`. Для бази, де ще не виконано імпорт зі старої SQLite, спершу запустіть `run_all.py`, а не Alembic: перша міграція позначає базу готовою, і імпорт буде пропущено.
+Застосунок має дві схеми з однаковими таблицями: `budkontrol` для робочих даних і `budkontrol_training` для навчального режиму. Команда `alembic upgrade head` оновлює обидві.
 
 ## Вхід
 
@@ -138,7 +138,9 @@ poetry run alembic check
 | Бекенд і бот, кожен набір окремо | корінь | `poetry -P backend run python -m tests.test_rules` |
 | Сайт | frontend/ | `npm test` |
 
-Набори працюють у тимчасовому SQLite, їх вісім: `rules`, `layout`, `static`, `shared`, `v23`, `auth`, `docs`, `bot`.
+Набори: `rules`, `layout`, `database`, `static`, `shared`, `v23`, `auth`, `docs`, `bot`.
+
+Кожен набір створює тимчасову базу PostgreSQL і видаляє її після завершення, тому їх можна запускати одночасно. Типово використовується локальний сервер і ваш користувач системи. Іншу адресу задає `TEST_DATABASE_URL`, роль повинна мати право CREATEDB.
 
 ## Запуск
 
@@ -171,14 +173,28 @@ poetry run alembic check
 
 Бот побудовано на aiogram 3. Він не пише SQL: дані бере із сервісів бекенду через `asyncio.to_thread`, бо вони синхронні.
 
-## PostgreSQL на Railway
+## Резервні копії
 
-Сервіс budkontrol запускає python run_all.py. Для production встановіть BK_STORAGE=postgres і DATABASE_URL як посилання на DATABASE_URL сервісу Postgres. Паролі не записуйте в Git. Docker встановлює залежності з backend/poetry.lock. SQLite залишається локальним режимом для тестів.
+Сервер сам створює копії в `data/backups/` кожні `BACKUP_INTERVAL_HOURS` годин і зберігає останні `BACKUP_KEEP_COUNT`:
 
-При першому запуску потрібна вихідна SQLite-база в DB_PATH на постійному диску. До старту API і бота виконується перевірка в тимчасових таблицях, копіювання в окрему схему budkontrol та звірка всіх колонок. Таблиця migration_state запобігає повторному імпорту. Після міграції обидва процеси читають та змінюють тільки PostgreSQL. Збережіть /app/data для файлів і переносних резервних копій SQLite та JSON. Початкова база після перемикання більше не оновлюється. Не перемикайте на неї робочий сервіс. Для відновлення використовуйте актуальний знімок PostgreSQL і відповідні файли диска. Перевірка підключення — GET /api/health (database=postgresql).
+| Файл | Для чого |
+| --- | --- |
+| `budkontrol-….zip` | Повна копія всіх робочих таблиць, з неї відновлюють базу |
+| `budkontrol-backup-….json` | Заявки та об’єкти для перегляду |
 
-## Бізнес-правила та дані
+Відновлення в нову порожню базу, у `backend/`, з її адресою в `DATABASE_URL`:
 
-Вебсайт і бот використовують Telegram ID та спільний PostgreSQL. Правила дій із заявками лежать у backend/app/requests/operations/rules/: це чистий Python без бази та HTTP. Змінні доступу BK_OFFICE_ADMINS, BK_TEST_TG_ID, BK_TEST_NAME, BK_TRAINING_ACCOUNTS, BK_PROTECTED_PTO_ADMINS та BK_PROTECTED_PENDING_ADMINS залишаються на сервері. Червоною штриховкою позначені лише записи спільного навчального реєстру training-shared.sqlite. Працівників змінює адміністратор. Застосунок не потребує входу через ChatGPT, D1 або R2.
+```
+poetry run alembic upgrade head
+poetry run python -m app.scripts.restore_backup ../data/backups/budkontrol-20261226-120000.zip
+```
+
+У базу, де вже є дані, команда нічого не запише. Версія бази має бути та сама, що й під час копіювання. Фото та документи лежать у `data/` окремо, навчальні дані в копію не входять.
+
+## Робочий сервер
+
+Docker запускає `python run_all.py`: спершу застосовуються міграції, потім стартують сервер і бот. Потрібна змінна DATABASE_URL, а роль бази повинна мати право створювати схеми. Паролі не записуйте в Git. Перевірка: GET /api/health.
+
+Вебсайт і бот використовують Telegram ID та спільний PostgreSQL. Правила дій із заявками лежать у backend/app/requests/operations/rules/: це чистий Python без бази та HTTP. Змінні доступу BK_OFFICE_ADMINS, BK_TEST_TG_ID, BK_TEST_NAME, BK_TRAINING_ACCOUNTS, BK_PROTECTED_PTO_ADMINS та BK_PROTECTED_PENDING_ADMINS залишаються на сервері. Червоною штриховкою позначені лише записи спільного навчального реєстру (схема budkontrol_training). Працівників змінює адміністратор. Застосунок не потребує входу через ChatGPT, D1 або R2.
 
 Робочі дані чеків, ознак перевірки, перенесень і проведення в обліковій програмі доповнюють наявні таблиці через meta. Ключі v23:, project:, cancel: та client: необхідні для відновлення. Попередні об’єкти без явно призначеної команди доступні обом командам. Вкладка «Звіти · Облікова програма» фіксує ручне підтвердження бухгалтера. Файли на постійному томі /app/data у documents, training-documents та uploads. Для відновлення зберігайте і том, і PostgreSQL. Excel та JSON не містять байтів фото.

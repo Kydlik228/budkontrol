@@ -5,6 +5,8 @@ from sqlalchemy import BigInteger, Double, ForeignKey, MetaData, Text, text
 from sqlalchemy.orm import DeclarativeBase, mapped_column
 
 SCHEMA = "budkontrol"
+# Навчальний режим: ті самі таблиці, але окремі дані.
+TRAINING_SCHEMA = "budkontrol_training"
 EMPTY = text("''")
 
 # Назви збігаються з тими, що PostgreSQL уже дав обмеженням робочої бази.

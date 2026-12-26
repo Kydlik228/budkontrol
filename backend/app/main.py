@@ -46,7 +46,6 @@ def startup() -> None:
     blocked = sum(person.role == "blocked" for person in admins)
     print("Office admin profiles:", len(admins), "blocked:", blocked, flush=True)
     print("Additional training profiles:", len(settings.TRAINING_ACCOUNTS), flush=True)
-    print("Storage web:", services.db.engine, flush=True)
 
 
 @asynccontextmanager
@@ -84,7 +83,7 @@ def health(services: LiveServices) -> Response:
     try:
         with services.db.lock:
             services.db.conn.execute("SELECT 1 FROM requests LIMIT 1").fetchone()
-        return NoStoreJSONResponse({"ok": True, "database": services.db.engine})
+        return NoStoreJSONResponse({"ok": True})
     except Exception:
         return NoStoreJSONResponse({"ok": False}, 503)
 
