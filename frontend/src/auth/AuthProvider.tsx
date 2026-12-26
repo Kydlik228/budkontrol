@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { apiPost, getToken, removeToken, saveToken } from '../api'
+import { closeMiniApp } from '../telegram/miniApp'
 import { AuthContext } from './AuthContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -23,6 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Навіть без зв'язку виходимо на цьому пристрої.
     } finally {
+      closeMiniApp()
       forget()
     }
   }, [forget])
