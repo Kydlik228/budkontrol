@@ -37,7 +37,8 @@ function DialogWindow({ onClose, children }: { onClose: () => void; children: Re
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // У React подія спливає й від перегляду фото чи камери, відкритих усередині вікна.
+      onClose={event => event.target === ref.current && onClose()}
       onClick={event => event.target === ref.current && onClose()}
       className="m-auto max-h-[92dvh] w-fit max-w-[calc(100%-24px)] overflow-y-auto rounded-2xl bg-white text-ink shadow-[0_15px_80px_#10243750] backdrop:bg-[#13253888] max-md:mb-0 max-md:w-full max-md:max-w-full max-md:rounded-b-none"
     >
