@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import secrets
 import time
 from typing import Any
@@ -14,7 +15,7 @@ from app.users.users.repository import UserRepository
 
 
 class NotificationService:
-    """Ставить повідомлення в чергу. Доставляє їх Telegram-бот."""
+    """Черга повідомлень у таблиці meta. Доставляє їх Telegram-бот."""
 
     def __init__(self, db: Database, meta_repo: MetaRepository, user_repo: UserRepository,
                  request_repo: RequestRepository, history_repo: HistoryRepository) -> None:
@@ -29,6 +30,28 @@ class NotificationService:
             return  # Працівник без Telegram.
         key = f"notice:{time.time_ns()}:{secrets.token_hex(5)}"
         self.meta_repo.put(key, dict(uid=uid, role=role, text=text, **info))
+
+    def get_pending(self, limit: int = 25) -> list[tuple[str, dict[str, Any]]]:
+        """Найстаріші повідомлення: (ключ, дані)."""
+        return [(key, json.loads(value)) for key, value in self.meta_repo.get_by_prefix("notice:", limit)]
+
+    def remove(self, key: str) -> None:
+        self.meta_repo.delete(key)
+
+    def is_relevant(self, notice: dict[str, Any]) -> bool:
+        """Поки повідомлення чекало, людина могла змінити роль або передати заявку."""
+        user = self.user_repo.get(notice["uid"])
+        if not user:
+            return False
+        if user["active"]:
+            if user["role"] != notice["role"]:
+                return False
+        elif notice["role"] != "blocked":
+            return False
+        if not notice.get("own"):
+            return True
+        found = self.request_repo.get_owner_and_stage(notice["id"])
+        return bool(found and found[0] == notice["uid"])
 
     def notify_request(self, user: dict[str, Any], action: str, request_id: int) -> None:
         # Навчальні дії та перевірки у тимчасових таблицях працівників не турбують.

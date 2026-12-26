@@ -12,8 +12,7 @@
 | Працівники та об’єкти | frontend/staff.js, projects.js |
 | Бекенд | backend/app/, див. «Структура бекенду» |
 | Міграції | backend/alembic/ |
-| Запуск бота, меню та команди | telegram_bot/main.py, handlers.py |
-| Telegram API і сповіщення | telegram_bot/client.py, delivery.py |
+| Telegram-бот | telegram_bot/, див. «Telegram» |
 | Логін першого адміністратора | backend/app/scripts/create_admin.py |
 | Тести | tests/ |
 
@@ -32,7 +31,7 @@
 | Домен | Що всередині |
 | --- | --- |
 | auth | Вхід по кроках, сесії, обмеження спроб, підпис Telegram, права адміністраторів |
-| users/users, users/user_states | Працівники та ролі, кроки діалогів бота |
+| users/users, users/user_states | Працівники та ролі. user_states лишилася від попередньої версії бота |
 | users/credentials, users/two_factor | Логіни й паролі, Google Authenticator |
 | projects | Об’єкти та їхні команди |
 | requests/requests | Заявки: створення, погодження, повернення |
@@ -127,9 +126,20 @@ poetry run alembic check
 
 ## Telegram
 
-/start відкриває меню, /app показує кнопку Mini App, /id показує Telegram ID. Заявки, оплати і фото подаються через єдиний сайт. Бот доставляє повідомлення про робочі події. Тестові дії не створюють сповіщень працівникам.
+/start відкриває меню, /app показує кнопку Mini App, /id показує Telegram ID. Заявки, оплати і фото подаються через єдиний сайт. Бот доставляє повідомлення про робочі події. Тестові дії не створюють сповіщень працівникам. Нова людина може натиснути «Запросити доступ», а розглядає запит адміністратор на сайті.
 
-Адміністратори з BK_OFFICE_ADMINS керують працівниками в особистому чаті. /user відкриває список. /user add ID ПІБ додає профіль без доступу до підтвердження ролі. /user level ID відкриває вибір ролі. /user delete ID відкликає доступ зі збереженням історії. Підтвердження діє п’ять хвилин. Профілі адміністраторів захищені.
+Працівниками, ролями та доступом керують лише на сайті, сторінка «Працівники». Резервні копії робить сервер (`backend/app/backups/scheduler.py`), навіть коли бота вимкнено.
+
+| Файл у telegram_bot/ | За що відповідає |
+| --- | --- |
+| main.py | Точка входу: перевіряє налаштування, відкриває базу |
+| bot.py | Збирає частини бота, отримує оновлення від Telegram |
+| handlers/ | Відповіді людині: router.py обирає обробник, menu.py показує меню, access.py приймає запит на доступ |
+| workers/ | Фонова робота: notifications.py доставляє сповіщення, contacts.py оновлює контакти адміністраторів |
+| keyboards.py, texts.py | Кнопки й тексти |
+| client.py, sender.py | Запити до Telegram API та надсилання повідомлень |
+
+Бот не пише SQL: дані він бере із сервісів бекенду.
 
 ## PostgreSQL на Railway
 
@@ -147,6 +157,7 @@ poetry run alembic check
 ```
 poetry -P backend run python -m tests.test_rules
 poetry -P backend run python -m tests.test_auth
+poetry -P backend run python -m tests.test_bot
 poetry -P backend run python -m tests.test_docs
 poetry -P backend run python -m tests.test_layout
 poetry -P backend run python -m tests.test_shared

@@ -43,7 +43,7 @@ function staffForm(p) {
     Object.entries(choices).map(([v, n]) => '<option value="' + v + '">' + n + '</option>').join('') +
     '</select></div><div id="engineerField" class="form-field" style="display:none"><label for="staffEngineer">Головний інженер</label><select disabled required name="engineer" id="staffEngineer"><option value="">Оберіть інженера</option>' +
     engineerOptions(p.engineer) +
-    '</select></div><p>' + (own ? 'Після зміни ролі відкриється вибраний кабінет. Повернення до адміністратора через /admin res.' : 'Повторний вхід потрібен лише після зміни ролі чи команди.') +
+    '</select></div><p>' + (own ? 'Після зміни ролі відкриється вибраний кабінет. Повернутися можна кнопкою «Перейти до адміністратора».' : 'Повторний вхід потрібен лише після зміни ролі чи команди.') +
     '</p>', 'Застосувати'));
   watchRole();
   attachForm(f => {

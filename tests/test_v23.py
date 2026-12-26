@@ -119,10 +119,8 @@ assert all('Tester' not in n['text'] for n in notices if n['uid']==1)
 assert any(n['uid']==2 and 'Повернув на доопрацювання: Tester2' in n['text'] and 'Заявку подав: Tester1' in n['text'] for n in notices)
 assert any('🟡 Звіт очікує погодження' in n['text'] for n in notices)
 assert any('🟢 Звіт погоджено' in n['text'] for n in notices)
-from telegram_bot.delivery import NotificationDelivery
-delivery=NotificationDelivery()
-delivery.services=db
-assert delivery.owns_request(1,rid) and not delivery.owns_request(5,rid)
+own=dict(role='foreman',text='',id=rid,own=True)
+assert db.notifications.is_relevant(dict(own,uid=1)) and not db.notifications.is_relevant(dict(own,uid=5))
 import subprocess
 subprocess.run(["node","tests/test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
 settings.OFFICE_ADMINS={"7":"Example"}

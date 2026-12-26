@@ -11,6 +11,7 @@ from fastapi.responses import RedirectResponse, Response
 from app.auth.permissions import is_temporary_admin
 from app.auth.routes import router as auth_router
 from app.backups.routes import router as backups_router
+from app.backups.scheduler import BackupScheduler
 from app.common.exceptions import register_exception_handlers
 from app.core.body_limit import BodySizeLimit
 from app.core.config import settings
@@ -34,6 +35,7 @@ def startup() -> None:
     check_two_factor_key()
     services = get_live_services()
     resolve_tester(services.meta, services.user_repo)
+    services.users.ensure_protected_admins()
     if settings.TEST_TG_ID or settings.TRAINING_ACCOUNTS:
         get_training_services()
     admins = [person for person in services.users.get_staff() if person.admin]
@@ -51,7 +53,10 @@ def startup() -> None:
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     await run_in_threadpool(startup)
+    backups = BackupScheduler()
+    backups.start()
     yield
+    await run_in_threadpool(backups.stop)
     close_services()
 
 
