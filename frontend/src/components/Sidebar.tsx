@@ -15,7 +15,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
     <>
       {open && <div className="fixed inset-0 z-10 bg-[#13253888] md:hidden" onClick={onClose} />}
       <aside
-        className={`sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-8 overflow-y-auto bg-linear-to-b from-nav to-[#1d3b55] px-4 py-6 text-[#e9f1fb] transition-transform max-md:fixed max-md:left-0 max-md:z-20 ${open ? '' : 'max-md:invisible max-md:-translate-x-full'}`}
+        className={`sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-8 overflow-y-auto bg-linear-to-b from-nav to-[#1d3b55] px-4 pt-[calc(1.5rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[#e9f1fb] transition-transform max-md:fixed max-md:left-0 max-md:z-20 ${open ? '' : 'max-md:invisible max-md:-translate-x-full'}`}
       >
         <div className="px-1.5"><Brand /></div>
         <NavMenu onSelect={onClose} />

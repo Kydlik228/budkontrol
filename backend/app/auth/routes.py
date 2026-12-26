@@ -180,6 +180,9 @@ def start_two_factor(user: AccountUser, body: StartTwoFactorIn, services: LiveSe
     1. Скопіюйте `setup.secret` із відповіді.
     2. У Google Authenticator натисніть **+** → **Ввести ключ налаштування**, вставте ключ, тип «За часом».
     3. Відкрийте **POST /api/account/two-factor/enable**. До цього кроку нічого не змінюється.
+
+    ⚠️ Кожен виклик видає **новий** ключ, а попередній більше не підходить. Викликали ще раз: видаліть старий
+    запис у застосунку й додайте новий ключ.
     """
     return services.login.start_setup(user, body.code)
 

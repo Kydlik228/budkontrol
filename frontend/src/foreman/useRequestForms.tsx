@@ -8,13 +8,15 @@ import WorkForm from './WorkForm'
 
 // Відкриває форми заявок виконроба.
 export function useRequestForms() {
-  const { projects } = useOffice()
+  const { projects, user } = useOffice()
   const dialog = useDialog()
 
   const open = (request?: Request, receiptType?: ReceiptType) => {
     const names = [...new Set([...projects.map(project => project.name), ...(request ? [request.project] : [])])]
     if (!names.length) {
-      notify('ВТВ або головний інженер має спочатку закріпити об’єкт за вашою командою.')
+      notify(user.tester
+        ? 'У тестовому реєстрі ще немає об’єктів. Спершу додайте об’єкт у ролі «Тест · ВТВ».'
+        : 'ВТВ або головний інженер має спочатку закріпити об’єкт за вашою командою.')
       return
     }
     const receipts = request ? isReceipt(request) : !!receiptType

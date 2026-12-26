@@ -23,7 +23,8 @@ function Layout() {
       <DialogProvider>
         <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex min-h-[72px] items-center justify-between gap-4 border-b border-line bg-white px-8 py-2 max-md:min-h-16 max-md:px-3">
+          {/* env(): шапка не заходить під панель телефона чи Telegram. */}
+          <header className="flex min-h-[72px] items-center justify-between gap-4 border-b border-line bg-white px-8 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 max-md:min-h-16 max-md:px-3">
             <button type="button" aria-label="Меню" onClick={() => setMenuOpen(true)} className="size-11 text-2xl text-[#24374a] md:hidden">
               ☰
             </button>
@@ -49,7 +50,7 @@ function Layout() {
             </div>
             <Outlet />
           </main>
-          <footer className="px-8 py-5 text-xs text-[#5f6e82] max-md:px-3">БудКонтроль · Спільний реєстр Telegram та сайту</footer>
+          <footer className="px-8 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-xs text-[#5f6e82] max-md:px-3">БудКонтроль · Спільний реєстр Telegram та сайту</footer>
         </div>
       </DialogProvider>
     </div>

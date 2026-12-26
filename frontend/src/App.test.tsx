@@ -5,13 +5,13 @@ import { saveToken } from './api'
 import { NAV_ITEMS } from './office/navigation'
 import { ROLE_LABELS } from './roles'
 import { makeOffice } from './test/data'
-import type { Role } from './types'
+import type { Office, Role } from './types'
 
 // Замість сервера відповідає сам тест. Повертає тіла надісланих операцій.
-function startApp(role: Role | null, path = '/') {
+function startApp(role: Role | null, path = '/', office: Partial<Office> = {}) {
   const operations: Record<string, unknown>[] = []
   vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
-    if (url === '/api/office' && role) return Response.json(makeOffice(role))
+    if (url === '/api/office' && role) return Response.json({ ...makeOffice(role), ...office })
     if (url === '/api/operation') operations.push(JSON.parse(String(options.body)))
     return Response.json({})
   })
@@ -39,6 +39,12 @@ test.each(Object.keys(ROLE_LABELS) as Role[])('%s відкриває всі ст
     expect(location.pathname).toBe(path)
     expect(within(screen.getByRole('main')).getAllByRole('heading').length).toBeGreaterThan(0)
   }
+})
+
+test('порожній тестовий реєстр пояснює, що спершу потрібен об’єкт', async () => {
+  startApp('foreman', '/', { projects: [], user: { ...makeOffice('foreman').user, tester: true } })
+  fireEvent.click(await screen.findByRole('button', { name: /Подати заявку/ }))
+  expect(await screen.findByText(/додайте об’єкт у ролі «Тест · ВТВ»/)).toBeTruthy()
 })
 
 test('чужу сторінку не можна відкрити за адресою', async () => {

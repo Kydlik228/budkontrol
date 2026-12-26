@@ -10,6 +10,10 @@ from app.users.credentials.service import CredentialsService
 from app.users.two_factor.service import TwoFactorService
 
 WRONG_CODE = "Неправильний код."
+WRONG_SETUP_CODE = (
+    "Код не відповідає останньому ключу. Видаліть із Google Authenticator старі записи «БудКонтроль», "
+    "додайте ключ з останньої відповіді й перевірте, що на телефоні ввімкнено автоматичний час."
+)
 
 
 class LoginService:
@@ -149,7 +153,7 @@ class LoginService:
         self.attempts.register(key, CODE_LIMIT)
         recovery_codes = self.two_factor.confirm_setup(uid, code)
         if recovery_codes is None:
-            raise AppError(WRONG_CODE)
+            raise AppError(WRONG_SETUP_CODE)
         self.attempts.clear(key)
         return recovery_codes
 
