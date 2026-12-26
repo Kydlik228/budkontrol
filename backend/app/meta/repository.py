@@ -37,6 +37,13 @@ class MetaRepository:
         with self.db.lock:
             self.db.conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT DO NOTHING", (key, value))
 
+    def get_by_prefix(self, prefix: str, limit: int) -> list[tuple[str, str]]:
+        with self.db.lock:
+            rows = self.db.conn.execute(
+                "SELECT key,value FROM meta WHERE key LIKE ? ORDER BY key LIMIT ?", (prefix + "%", limit)
+            ).fetchall()
+        return [(row[0], row[1]) for row in rows]
+
     def delete(self, key: str) -> None:
         with self.db.lock:
             self.db.conn.execute("DELETE FROM meta WHERE key=?", (key,))

@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-from app.common.dates import kyiv_tz
-from datetime import datetime, timedelta, timezone
-from typing import Any
 import json
 import urllib.error
-import urllib.parse
 import urllib.request
+from typing import Any
 
 
 class TelegramError(RuntimeError):
@@ -19,9 +16,7 @@ class TelegramError(RuntimeError):
 
 class TelegramClient:
     def __init__(self, token: str) -> None:
-        self.token = token
         self.api_base = f"https://api.telegram.org/bot{token}"
-        self.file_base = f"https://api.telegram.org/file/bot{token}"
 
     def call(self, method: str, payload: dict[str, Any] | None = None, timeout: int = 40) -> Any:
         url = f"{self.api_base}/{method}"
@@ -48,26 +43,3 @@ class TelegramClient:
             retry = body.get("parameters", {}).get("retry_after")
             raise TelegramError(int(body.get("error_code", 0)), body.get("description", "unknown"), retry)
         return body.get("result")
-
-
-def ikb(rows: list[list[tuple[str, str]]]) -> dict[str, Any]:
-    return {
-        "inline_keyboard": [
-            [{"text": label, "callback_data": cb} for label, cb in row]
-            for row in rows
-            if row
-        ]
-    }
-
-
-def rkb(rows: list[list[str]]) -> dict[str, Any]:
-    return {
-        "keyboard": [[{"text": label} for label in row] for row in rows],
-        "resize_keyboard": True,
-        "is_persistent": True,
-    }
-
-
-def silent_delivery(now=None):
-    now = now or datetime.now(timezone.utc)
-    return not 9 <= now.astimezone(kyiv_tz(now)).hour < 18

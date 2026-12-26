@@ -59,6 +59,7 @@ class Services:
     editors: EditorService
     backups: BackupService
     training: TrainingService
+    notifications: NotificationService
 
 
 def build_services(db: Database) -> Services:
@@ -113,4 +114,5 @@ def build_services(db: Database) -> Services:
         editors=EditorService(request_repo, project_repo),
         backups=BackupService(db, snapshots),
         training=TrainingService(db, request_repo),
+        notifications=notifications,
     )
