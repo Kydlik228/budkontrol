@@ -135,12 +135,15 @@ poetry run alembic check
 
 | Що | Папка | Команда |
 | --- | --- | --- |
-| Бекенд і бот, кожен набір окремо | корінь | `poetry -P backend run python -m tests.test_rules` |
+| Бекенд і бот, усі набори | корінь | `poetry -P backend run python -m tests` |
+| Один набір | корінь | `poetry -P backend run python -m tests.test_rules` |
 | Сайт | frontend/ | `npm test` |
 
 Набори: `rules`, `layout`, `database`, `static`, `shared`, `v23`, `auth`, `docs`, `bot`.
 
 Кожен набір створює тимчасову базу PostgreSQL і видаляє її після завершення, тому їх можна запускати одночасно. Типово використовується локальний сервер і ваш користувач системи. Іншу адресу задає `TEST_DATABASE_URL`, роль повинна мати право CREATEDB.
+
+На GitHub ті самі перевірки запускаються самі для кожного pull request і після злиття в `dev`: бекенд і бот, сайт, збірка та запуск Docker. Налаштування лежать у `.github/workflows/tests.yml`. Новий файл `tests/test_….py` додається до перевірок автоматично.
 
 ## Запуск
 
