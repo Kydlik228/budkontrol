@@ -45,6 +45,8 @@ export const NAV_ITEMS: NavItem[] = [
     path: '/posting', title: 'Звіти · Облікова програма', icon: REPORT_ICON, allowed: isOffice,
     count: requests => requests.flatMap(r => [...postingEntries(r), ...(r.corrections ?? [])]).filter(item => !item.posting).length,
   },
+  { path: '/issued', title: 'Видано', icon: CARD_ICON, allowed: isOffice },
+  { path: '/reported', title: 'Відзвітовано', icon: REPORT_ICON, allowed: isOffice },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]
 
