@@ -1,7 +1,8 @@
+import PostingForm from '../accounting/PostingForm'
 import Button from '../components/Button'
 import { useDialog } from '../dialog/DialogContext'
 import { isReceipt } from '../lib/finance'
-import { isPto } from '../lib/permissions'
+import { isAccountant, isPto } from '../lib/permissions'
 import { useOffice } from '../office/OfficeContext'
 import EditReportForm from '../pto/EditReportForm'
 import ReviewReportForm from '../pto/ReviewReportForm'
@@ -31,6 +32,11 @@ function ReportActions({ request, report, canCorrect }: Props) {
             Повернути
           </Button>
         </>
+      )}
+      {isAccountant(role) && report.state === 'accepted' && !report.posting && (
+        <Button size="sm" variant="primary" onClick={() => dialog.open(<PostingForm request={request} report={report} />)}>
+          Проведено в обліковій програмі
+        </Button>
       )}
       {correctable && (
         <Button size="sm" onClick={() => dialog.open(<EditReportForm request={request} report={report} />)}>Редагувати розписку</Button>

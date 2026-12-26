@@ -1,4 +1,4 @@
-import { due, pendingReports, statusOf } from '../lib/finance'
+import { due, pendingReports, postingEntries, statusOf } from '../lib/finance'
 import { canReport, canRestore, isAccountant, isForeman, isPto } from '../lib/permissions'
 import type { Office, Request, Role } from '../types'
 
@@ -11,6 +11,7 @@ export interface NavItem {
 }
 
 const everyone = () => true
+const isOffice = (role: Role) => !isForeman(role)
 
 const LIST_ICON = 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 8h8M8 12h8M8 16h6'
 const CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M3 9h18M16 15h2'
@@ -39,6 +40,10 @@ export const NAV_ITEMS: NavItem[] = [
   {
     path: '/payments', title: 'Оплата для бухгалтерії', icon: CARD_ICON, allowed: isAccountant,
     count: requests => requests.filter(r => r.stage === 'approved' && due(r) > 0).length,
+  },
+  {
+    path: '/posting', title: 'Звіти · Облікова програма', icon: REPORT_ICON, allowed: isOffice,
+    count: requests => requests.flatMap(r => [...postingEntries(r), ...(r.corrections ?? [])]).filter(item => !item.posting).length,
   },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]
