@@ -16,18 +16,21 @@
     <link rel="stylesheet" href="styles/roles.css">
     <link rel="stylesheet" href="styles/mobile.css">
     <link rel="stylesheet" href="styles/photos.css">
+    <link rel="stylesheet" href="styles/login.css">
   </head>
   <body>
     <script src="/telegram-init.js">
     </script>
-    <form id="login" style="max-width:380px;margin:12vh auto;background:white;padding:28px;border-radius:20px;box-shadow:0 12px 50px #12284918">
+    <form id="login" class="login-card">
       <h1>БудКонтроль</h1>
-      <p>Надішліть <b>/site</b> у приватний чат із ботом. Введіть код протягом 5 хвилин.</p>
-      <input required id="code" autocomplete="one-time-code" placeholder="Одноразовий код" style="padding:12px;width:100%">
-      <button style="margin-top:16px;background:#1358b8;color:white;border:0;border-radius:10px;padding:13px;width:100%">Увійти</button>
-      <p id="error" role="alert">
-      </p>
+      <label for="loginName">Логін</label>
+      <input required id="loginName" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64">
+      <label for="loginPassword">Пароль</label>
+      <input required id="loginPassword" type="password" autocomplete="current-password" maxlength="128">
+      <button>Увійти</button>
+      <p id="error" class="login-error" role="alert"></p>
     </form>
+    <form id="loginStep" class="login-card" hidden></form>
     <div class="shell" style="display:none">
       <aside class="sidebar">
         <div class="brand">
@@ -40,6 +43,7 @@
         </nav>
         <div class="side-bottom">
           <button class="nav-btn" type="button" style="display:none" id="enterAdmin">Перейти до адміністратора</button>
+          <button class="nav-btn" id="security" type="button">Безпека входу</button>
           <button class="nav-btn" id="problem" type="button">Сповістити про проблему</button>
           <div id="sync">
           </div>

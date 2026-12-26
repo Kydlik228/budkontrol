@@ -3,13 +3,29 @@ from __future__ import annotations
 import threading
 from typing import Annotated, Any
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Security
+from fastapi.security import APIKeyHeader
 
 from app.common.errors import AppError
 from app.core.config import settings
 from app.core.database import Database
 from app.core.factories import Services, build_services
 from app.training.service import SHARED_NAME
+
+# Лише для кнопки Authorize у /docs: самі заголовки перевіряє AuthService.
+_session_header = APIKeyHeader(
+    name="X-Web-Session", scheme_name="1-Session", auto_error=False,
+    description="Вставте `token` із відповіді на вхід, без лапок. `ticket` сюди не підходить.",
+)
+_role_header = APIKeyHeader(
+    name="X-Test-Role", scheme_name="2-Role", auto_error=False,
+    description=(
+        "Необов’язково. Лише для адміністратора, решті лишити порожнім. `administrator`: робочі дані з правами адміністратора. "
+        "`officePto`: робочі дані як ПТО. `foreman`, `pto`, `accountant`, `manager`, `engineerS`, `engineerO`: "
+        "навчальний кабінет цієї ролі, справжні заявки не змінюються."
+    ),
+)
+DocsHeaders = Annotated[None, Depends(lambda _s=Security(_session_header), _r=Security(_role_header): None)]
 
 _guard = threading.Lock()
 _live: Services | None = None
@@ -49,7 +65,7 @@ def close_services() -> None:
         _live = _training = None
 
 
-def get_current_user(request: Request) -> dict[str, Any]:
+def get_current_user(request: Request, _docs: DocsHeaders = None) -> dict[str, Any]:
     return get_live_services().auth.authenticate(request.headers)
 
 
@@ -60,7 +76,7 @@ class BrowserUserDep:
         self.message = message
         self.status = status
 
-    def __call__(self, request: Request) -> dict[str, Any]:
+    def __call__(self, request: Request, _docs: DocsHeaders = None) -> dict[str, Any]:
         try:
             user = get_current_user(request)
         except AppError as exc:

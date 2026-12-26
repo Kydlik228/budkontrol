@@ -1,13 +1,21 @@
-from fastapi import APIRouter, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response
 
 from app.common.errors import NotFoundError
 from app.core.deps import BrowserUser, get_office_services
+from app.core.openapi import REQUESTS
 
-router = APIRouter(prefix="/api", tags=["attachments"])
+router = APIRouter(prefix="/api", tags=[REQUESTS])
 
 
-@router.get("/file")
-def get_file(user: BrowserUser, id: int, key: str) -> Response:
+@router.get("/file", summary="Відкрити фото або документ заявки")
+def get_file(
+    user: BrowserUser,
+    id: Annotated[int, Query(description="Номер заявки")],
+    key: Annotated[str, Query(description="Ключ файлу: attachments[].key заявки або її звіту, 48 символів")],
+) -> Response:
+    """Обидва значення візьміть із **GET /api/office**. Файл видно лише тому, хто бачить саму заявку."""
     try:
         found = get_office_services(user).attachments.read(user, id, key)
     except (OSError, ValueError, KeyError, OverflowError):

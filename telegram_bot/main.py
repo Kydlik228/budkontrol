@@ -49,9 +49,9 @@ class BudKontrolBot(CommandHandlers, NotificationDelivery):
     def menu(self, tid):
         self.services.user_states.clear(tid)
         if self.tg:
-            kb = rkb([["👥 Працівники та ролі", "＋ Додати працівника"], ["👤 Моя роль", "🛡 Відновити адміна"], ["🔑 Код для браузера"]]) if self.admin(tid) else {"remove_keyboard":True}
+            kb = rkb([["👥 Працівники та ролі", "＋ Додати працівника"], ["👤 Моя роль", "🛡 Відновити адміна"]]) if self.admin(tid) else {"remove_keyboard":True}
             if is_temporary_admin(tid) and self.admin(tid):
-                kb = rkb([['👥 Працівники та ролі', '＋ Додати працівника'], ['🔑 Код для браузера']])
+                kb = rkb([['👥 Працівники та ролі', '＋ Додати працівника']])
             self.send(tid, "Меню БудКонтролю", kb)
         return self.home(tid)
 
@@ -138,7 +138,7 @@ class BudKontrolBot(CommandHandlers, NotificationDelivery):
 
     def buttons(self, tid):
         rows = [[{"text":"🏗 Відкрити БудКонтроль", "web_app":{"url":settings.APP_URL}}]]
-        rows.append([{"text":"Код для браузера", "callback_data":"site"}, {"text":"Мій профіль", "callback_data":"profile"}])
+        rows.append([{"text":"Сайт у браузері", "url":urllib.parse.urljoin(settings.APP_URL, "/")}, {"text":"Мій профіль", "callback_data":"profile"}])
         if self.admin(tid):
             rows.append([{"text":"👥 Працівники та ролі", "callback_data":"staff:0"}, {"text":"＋ Додати", "callback_data":"add"}])
         elif not self.services.auth.get_profile(tid):
@@ -150,16 +150,8 @@ class BudKontrolBot(CommandHandlers, NotificationDelivery):
         title = "Адміністратор" if self.admin(tid) else "Тестер" if u and u.get("training_only") else ROLE_LABELS[u["role"]] if u else "Немає доступу"
         self.send(tid, f"<b>БудКонтроль</b> · {title}\nTelegram ID: <code>{tid}</code>\n\nЗаявки, оплати й звіти відкриваються в застосунку. Сповіщення надходитимуть сюди.", self.buttons(tid))
 
-    def issue_code(self, tid):
-        if not self.services.auth.get_profile(tid):
-            return self.home(tid)
-        code = self.services.auth.create_token(tid)
-        link = urllib.parse.urljoin(settings.APP_URL, "/")+"#login="+code
-        self.send(tid, f"Одноразовий код: <code>{code}</code>\n\nВідкрийте сайт і натисніть «Увійти». Код підставиться автоматично.\n\nДіє 5 хвилин. Не пересилайте код або посилання.",
-                  {"inline_keyboard":[[{"text":"Відкрити сайт БудКонтроль", "url":link}]]})
-
     def configure(self):
-        commands = [dict(command=k, description=v) for k, v in [("start", "Головне меню"), ("app", "Відкрити БудКонтроль"), ("site", "Код для браузера"), ("id", "Мій Telegram ID")]]
+        commands = [dict(command=k, description=v) for k, v in [("start", "Головне меню"), ("app", "Відкрити БудКонтроль"), ("id", "Мій Telegram ID")]]
         self.tg.call("setMyCommands", {"commands":commands}, timeout=10)
         self.tg.call("setChatMenuButton", {"menu_button":{"type":"web_app", "text":"БудКонтроль", "web_app":{"url":settings.APP_URL}}}, timeout=10)
         log.info("Mini App menu configured")

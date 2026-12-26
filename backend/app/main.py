@@ -12,10 +12,13 @@ from app.auth.permissions import is_temporary_admin
 from app.auth.routes import router as auth_router
 from app.backups.routes import router as backups_router
 from app.common.exceptions import register_exception_handlers
+from app.core.body_limit import BodySizeLimit
 from app.core.config import settings
 from app.core.deps import LiveServices, close_services, get_live_services, get_training_services
 from app.core.http import NoStoreJSONResponse
 from app.core.logging import configure_logging
+from app.core.openapi import DESCRIPTION, ERROR_RESPONSES, SERVICE, TAGS, add_field_tables
+from app.core.security import check_two_factor_key
 from app.core.static import FrontendFiles
 from app.editors.routes import router as editors_router
 from app.office.routes import router as office_router
@@ -28,6 +31,7 @@ from app.users.users.routes import router as users_router
 
 
 def startup() -> None:
+    check_two_factor_key()
     services = get_live_services()
     resolve_tester(services.meta, services.user_repo)
     if settings.TEST_TG_ID or settings.TRAINING_ACCOUNTS:
@@ -53,17 +57,25 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="БудКонтроль",
+    description=DESCRIPTION,
+    openapi_tags=TAGS,
+    responses=ERROR_RESPONSES,
+    # Після оновлення сторінки не треба знову вставляти token.
+    swagger_ui_parameters={"persistAuthorization": True},
     lifespan=lifespan,
     default_response_class=NoStoreJSONResponse,
     docs_url="/docs" if settings.API_DOCS else None,
     openapi_url="/openapi.json" if settings.API_DOCS else None,
     redoc_url=None,
 )
+add_field_tables(app)
 register_exception_handlers(app)
+app.add_middleware(BodySizeLimit, prefixes=("/api/login", "/api/mini", "/api/account", "/api/staff"))
 
 
-@app.get("/api/health", tags=["health"])
+@app.get("/api/health", tags=[SERVICE], summary="Чи працює сервер")
 def health(services: LiveServices) -> Response:
+    """Вхід не потрібен. `ok: true` означає, що сервер працює і бачить базу."""
     try:
         with services.db.lock:
             services.db.conn.execute("SELECT 1 FROM requests LIMIT 1").fetchone()

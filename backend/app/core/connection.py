@@ -18,6 +18,7 @@ PG_DDL = (
 TABLES = (
     "meta", "users", "projects", "requests", "work_items", "payments",
     "reports", "refunds", "attachments", "history", "user_states", "web_access",
+    "credentials", "two_factor", "login_attempts",
 )
 # Спільне блокування запису для вебсервера та бота.
 WRITE_LOCK_ID = 46127521

@@ -1,7 +1,7 @@
 import os,tempfile,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
 from pathlib import Path
 tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,SITE_DIR=str(Path('frontend').resolve()))
+os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',SITE_DIR=str(Path('frontend').resolve()))
 os.environ["BK_STORAGE"]="sqlite"
 os.environ.pop("DATABASE_URL",None)
 from app.auth.permissions import is_office_admin
@@ -33,13 +33,10 @@ def mini():
  assert http.urlopen(base+'/webapp/app.js').read()==http.urlopen(base+'/app.js').read()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
 def call(path,body=None,t='',role=''):
- req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role})
+ req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role,'Content-Type':'application/json'})
  return json.load(http.urlopen(req))
 def login(i):
- code=d.auth.create_token(i)
- t=call('login',{'code':code})['token']
- assert not d.auth.use_code(code)
- return t
+ return d.auth.create_token(i,'session')
 m=login(2)
 d.requests.create(d.user_repo.get(1),'Office','X',[dict(title='BotWork',quantity=2,unit='м',price_kop=131)])
 i=mini()
@@ -87,12 +84,7 @@ b.answer_cb=lambda *args:None
 def command(uid,text):
     b.handle_message(dict(chat=dict(type="private",id=uid),**{"from":{"id":uid}},text=text))
 command(1,"/site")
-body,keyboard=messages[-1]
-link=url.urlsplit(keyboard["inline_keyboard"][0][0]["url"])
-assert link.path=="/" and not link.query and link.fragment.startswith("login=")
-otp=link.fragment[6:]
-assert f"<code>{otp}</code>" in body and d.auth.use_code(otp)["tg_id"]==1
-assert not d.auth.use_code(otp)
+assert "login=" not in str(messages) and "Сайт у браузері" in str(messages[-1])
 command(6,"/start")
 assert "web_app" in str(messages[-1])
 call("action",dict(action="project",name="Site"),guest,"manager")

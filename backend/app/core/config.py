@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     BOT_TOKEN: str = ""
     APP_URL: str = Field("", validation_alias="BK_MINI_URL")
 
+    # --- Вхід ---
+    # Чи обов'язковий Google Authenticator для адміністраторів, бухгалтерії та ПТО
+    TWO_FACTOR_REQUIRED: bool = True
+    # Ключ Fernet, яким зашифровано секрети в базі
+    TWO_FACTOR_KEY: str = ""
+
     # --- Доступ ---
     ADMIN_IDS: Annotated[frozenset[int], NoDecode] = frozenset()
     OFFICE_ADMINS: dict[str, str] = Field(default_factory=dict, validation_alias="BK_OFFICE_ADMINS")

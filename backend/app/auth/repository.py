@@ -4,18 +4,18 @@ from app.core.database import Database
 
 
 class WebAccessRepository:
-    """Одноразові коди та сесії. У базі зберігається лише хеш."""
+    """Сесії, кроки входу та запам'ятовані пристрої. У базі зберігається лише хеш."""
 
     def __init__(self, db: Database) -> None:
         self.db = db
 
-    def delete_stale(self, uid: int, now: float) -> None:
+    def delete_expired(self, now: float) -> None:
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM web_access WHERE expires<=? OR (uid=? AND kind='code')", (now, uid))
+            self.db.conn.execute("DELETE FROM web_access WHERE expires<=?", (int(now),))
 
     def add(self, digest: str, uid: int, kind: str, expires: float) -> None:
         with self.db.lock:
-            self.db.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)", (digest, uid, kind, expires))
+            self.db.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)", (digest, uid, kind, int(expires)))
 
     def get_uid(self, digest: str, kind: str, now: float) -> int | None:
         with self.db.lock:
@@ -31,3 +31,22 @@ class WebAccessRepository:
     def delete_for_user(self, uid: int) -> None:
         with self.db.lock:
             self.db.conn.execute("DELETE FROM web_access WHERE uid=?", (uid,))
+
+
+class LoginAttemptRepository:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def add(self, key: str, now: float, expires: float) -> int:
+        """Додає спробу й повертає їхню кількість від початку проміжку."""
+        with self.db.lock:
+            self.db.conn.execute("DELETE FROM login_attempts WHERE expires<=?", (int(now),))
+            return self.db.conn.execute(
+                "INSERT INTO login_attempts(key, attempts, expires) VALUES(?,1,?)"
+                " ON CONFLICT(key) DO UPDATE SET attempts=login_attempts.attempts+1 RETURNING attempts",
+                (key, int(expires)),
+            ).fetchone()[0]
+
+    def delete(self, key: str) -> None:
+        with self.db.lock:
+            self.db.conn.execute("DELETE FROM login_attempts WHERE key=?", (key,))

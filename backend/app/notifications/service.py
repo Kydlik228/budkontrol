@@ -4,6 +4,7 @@ import secrets
 import time
 from typing import Any
 
+from app.common.constants import LOCAL_ID_START
 from app.core.database import Database
 from app.meta.repository import MetaRepository
 from app.notifications.messages import request_messages
@@ -24,6 +25,8 @@ class NotificationService:
         self.history_repo = history_repo
 
     def enqueue(self, uid: int, role: str, text: str, **info: Any) -> None:
+        if uid >= LOCAL_ID_START:
+            return  # Працівник без Telegram.
         key = f"notice:{time.time_ns()}:{secrets.token_hex(5)}"
         self.meta_repo.put(key, dict(uid=uid, role=role, text=text, **info))
 

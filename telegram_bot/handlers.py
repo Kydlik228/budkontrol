@@ -101,9 +101,7 @@ class CommandHandlers:
         if text.startswith('/start') or text in ('/app', '/test', '/cancel'):
             return self.menu(tid)
         if self.admin(tid):
-            text = {"👥 Працівники та ролі":"/user", "＋ Додати працівника":"/user add", "🔑 Код для браузера":"/site"}.get(text, text)
-        if text == '/site':
-            return self.issue_code(tid)
+            text = {"👥 Працівники та ролі":"/user", "＋ Додати працівника":"/user add"}.get(text, text)
         if text == '/id':
             return self.send(tid, f'Telegram ID: <code>{tid}</code>')
         state = self.services.user_states.get(tid)
@@ -150,8 +148,6 @@ class CommandHandlers:
             return
         self.answer_cb(cb["id"])
         try:
-            if data == 'site':
-                return self.issue_code(tid)
             if data == 'profile':
                 return self.home(tid)
             if data == "apply":

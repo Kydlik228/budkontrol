@@ -1,4 +1,6 @@
 WORK_LIMIT = 15
+# Номери працівників без Telegram. Telegram таких великих ID не видає (до 2**52).
+LOCAL_ID_START = 2**52
 ENGINEERS = ("Саша", "Олег")
 BOTH_TEAMS = "Обидва"
 ENGINEER_BY_ROLE = {"engineerS": "Саша", "engineerO": "Олег"}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.common.constants import LOCAL_ID_START
 from app.common.dates import now_utc_iso
 from app.core.database import Database
 
@@ -49,6 +50,14 @@ class UserRepository:
                 (tg_id, username or "", full_name, role, engineer, requested_role, now_utc_iso(), active),
             ).fetchone()
             return dict(row)
+
+    def next_local_id(self) -> int:
+        """Номер для працівника, який не користується Telegram."""
+        with self.db.lock:
+            row = self.db.conn.execute(
+                "SELECT MAX(tg_id) FROM users WHERE tg_id>=?", (LOCAL_ID_START,)
+            ).fetchone()
+        return (row[0] or LOCAL_ID_START) + 1
 
     def add_pending(self, tg_id: int, full_name: str) -> bool:
         with self.db.lock:
