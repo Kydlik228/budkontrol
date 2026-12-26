@@ -4,17 +4,12 @@
 
 | Що змінюємо | Де шукати |
 | --- | --- |
-| Сторінка та події інтерфейсу | frontend/index.html, app.js, render.js, styles/ |
-| Вхід, запити до API, стан кабінету | frontend/session.js, api.js, state.js |
-| Реєстр, роботи, заявки й погодження | frontend/registry.js, works.js, requests.js, review.js |
-| Оплати, чеки та проведення в обліковій програмі | frontend/payments.js, receipts.js, posting.js |
-| Камера, перегляд фото та масштабування | frontend/camera.js, photos.js |
-| Працівники та об’єкти | frontend/staff.js, projects.js |
+| Фронтенд | frontend/, див. «Фронтенд» |
 | Бекенд | backend/app/, див. «Структура бекенду» |
 | Міграції | backend/alembic/ |
 | Telegram-бот | telegram_bot/, див. «Telegram» |
 | Логін першого адміністратора | backend/app/scripts/create_admin.py |
-| Тести | tests/ |
+| Тести | tests/ для бекенду й бота, frontend/src/ для сайту, див. «Тести» |
 
 ## Структура бекенду
 
@@ -44,11 +39,38 @@
 
 `app/main.py` створює застосунок FastAPI й підключає всі маршрути, `app/models_registry.py` – усі моделі. Запит проходить шлях routes → service → repository.
 
+## Фронтенд
+
+React, TypeScript, Vite, Tailwind і React Router. Потрібен Node.js 24 або новіший.
+
+| Команда в папці frontend/ | Що робить |
+| --- | --- |
+| `npm install` | Встановлює залежності, один раз після клонування |
+| `npm run dev` | Сайт на http://localhost:5173, оновлюється після збереження файлу |
+| `npm run lint` | Шукає помилки в коді |
+| `npm test` | Тести сайту: розрахунки та сторінки кожної ролі |
+| `npm run build` | Перевіряє типи та збирає сайт у dist/, звідки його віддає сервер |
+
+Запити `/api` Vite передає бекенду на порт 8000, тому сервер має бути запущений.
+
+**Розробка:** порт 5173, зміни видно одразу. **Порт 8000** показує останню збірку, тому після змін її треба повторити. У Docker сайт збирається сам.
+
+| Папка в frontend/src/ | Що всередині |
+| --- | --- |
+| `pages/` | Сторінки, по одній на адресу. Список адрес у `App.tsx`, меню в `office/navigation.ts` |
+| `office/` | Дані кабінету: завантаження, оновлення, поточна роль |
+| `requests/`, `reports/` | Заявки та звіти: реєстр, картка, фільтри, дії |
+| `foreman/`, `pto/`, `accounting/`, `staff/` | Форми виконроба, ВТВ, бухгалтера й адміністратора |
+| `auth/`, `account/`, `telegram/` | Вхід, безпека акаунта, запуск як Telegram Mini App |
+| `backup/` | Вивантаження в Excel і JSON |
+| `files/`, `dialog/`, `components/` | Фото, вікна та спільні елементи |
+| `lib/`, `hooks/` | Розрахунки, формати, права ролей |
+
 ## Локальна розробка
 
 Усе працює на вашому комп’ютері: Railway і Telegram-бот не потрібні.
 
-Потрібні Python 3.12 або 3.13, Poetry 2 і PostgreSQL 16. Node.js 24 потрібен лише для тестів інтерфейсу.
+Потрібні Python 3.12 або 3.13, Poetry 2 і PostgreSQL 16. Для сайту потрібен Node.js 24 або новіший.
 
 Команди виконуйте з папки `backend/`:
 
@@ -76,7 +98,7 @@ poetry run python -m app.scripts.create_admin
 | --- | --- |
 | `poetry run uvicorn app.main:app --reload` | Сервер на http://localhost:8000, перезапускається після змін у коді. Після змін у backend/.env перезапустіть його самі |
 
-Після змін у frontend/ достатньо оновити сторінку. Опис API з можливістю пробних запитів: http://localhost:8000/docs (вмикає `API_DOCS=true`). Там українською описано кожен роут, поля й порядок кроків. Загальні тексти лежать у `core/openapi.py`, а описи роутів поруч із самими роутами.
+Сайт запускається окремо, див. «Фронтенд». Опис API з можливістю пробних запитів: http://localhost:8000/docs (вмикає `API_DOCS=true`). Там українською описано кожен роут, поля й порядок кроків. Загальні тексти лежать у `core/openapi.py`, а описи роутів поруч із самими роутами.
 
 Усі налаштування описані в `backend/.env.example`. Тести файл `.env` не читають і працюють у тимчасовому SQLite.
 
@@ -109,6 +131,15 @@ poetry run alembic check
 
 `TWO_FACTOR_KEY` шифрує секрети в базі. Збережіть його окремо від резервних копій: без нього всім доведеться підключати код заново. Для локальної розробки обов’язковість вимикає `TWO_FACTOR_REQUIRED=false`.
 
+## Тести
+
+| Що | Папка | Команда |
+| --- | --- | --- |
+| Бекенд і бот, кожен набір окремо | корінь | `poetry -P backend run python -m tests.test_rules` |
+| Сайт | frontend/ | `npm test` |
+
+Набори працюють у тимчасовому SQLite, їх вісім: `rules`, `layout`, `static`, `shared`, `v23`, `auth`, `docs`, `bot`.
+
 ## Запуск
 
 | Що | Папка | Команда |
@@ -117,12 +148,11 @@ poetry run alembic check
 | Бот | корінь | `poetry -P backend run python -m telegram_bot.main` |
 | Обидва разом, як у Docker | корінь | `poetry -P backend run python run_all.py` |
 
-Фронтенд використовує браузерні ES-модулі без збірки, сервер віддає його за адресами `/` і `/webapp/`.
+Сервер віддає сайт із `frontend/dist/`, тому перед запуском без Docker виконайте в `frontend/` команди `npm install` і `npm run build`. Адреса `/webapp/` для Mini App відкриває той самий сайт.
 
 Під час розробки інтерфейсу можна запустити лише сервер з окремою локальною базою. Для тестів використовуйте тимчасові дані. Зміни дозволів завжди перевіряйте на сервері.
 
-
-Запуск через Docker або python run_all.py з Python 3.12. Запускайте лише один екземпляр бота. Для кнопки застосунку в боті вкажіть BK_MINI_URL з повною HTTPS-адресою /webapp/, без неї бот працює без кнопки. Сервер використовує frontend/ для обох адрес. Залиште постійний диск /app/data підключеним.
+Запуск через Docker або python run_all.py з Python 3.12. Запускайте лише один екземпляр бота. Для кнопки застосунку в боті вкажіть BK_MINI_URL з повною HTTPS-адресою /webapp/, без неї бот працює без кнопки. Залиште постійний диск /app/data підключеним.
 
 ## Telegram
 
@@ -152,15 +182,3 @@ poetry run alembic check
 Вебсайт і бот використовують Telegram ID та спільний PostgreSQL. Правила дій із заявками лежать у backend/app/requests/operations/rules/: це чистий Python без бази та HTTP. Змінні доступу BK_OFFICE_ADMINS, BK_TEST_TG_ID, BK_TEST_NAME, BK_TRAINING_ACCOUNTS, BK_PROTECTED_PTO_ADMINS та BK_PROTECTED_PENDING_ADMINS залишаються на сервері. Червоною штриховкою позначені лише записи спільного навчального реєстру training-shared.sqlite. Працівників змінює адміністратор. Застосунок не потребує входу через ChatGPT, D1 або R2.
 
 Робочі дані чеків, ознак перевірки, перенесень і проведення в обліковій програмі доповнюють наявні таблиці через meta. Ключі v23:, project:, cancel: та client: необхідні для відновлення. Попередні об’єкти без явно призначеної команди доступні обом командам. Вкладка «Звіти · Облікова програма» фіксує ручне підтвердження бухгалтера. Файли на постійному томі /app/data у documents, training-documents та uploads. Для відновлення зберігайте і том, і PostgreSQL. Excel та JSON не містять байтів фото.
-
-Перевірки з кореня репозиторію. test_shared і test_v23 працюють у тимчасовому SQLite та потребують Node.js 24:
-```
-poetry -P backend run python -m tests.test_rules
-poetry -P backend run python -m tests.test_auth
-poetry -P backend run python -m tests.test_bot
-poetry -P backend run python -m tests.test_docs
-poetry -P backend run python -m tests.test_layout
-poetry -P backend run python -m tests.test_shared
-poetry -P backend run python -m tests.test_v23
-```
-Додатковий тест для локально встановленого Playwright з Chromium запускається через UI_CHECK=1 poetry -P backend run python -m tests.test_v23. За потреби задайте CHROMIUM_PATH.

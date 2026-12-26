@@ -4,7 +4,7 @@ from urllib.parse import urljoin
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
-from backend.app.core.config import settings
+from app.core.config import settings
 
 PROFILE = "profile"
 REQUEST_ACCESS = "apply"
