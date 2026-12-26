@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from backend.app.common.dates import kyiv_tz
+from app.common.dates import kyiv_tz
 
 
 def is_quiet_time(now: datetime | None = None) -> bool:

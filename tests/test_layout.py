@@ -20,10 +20,18 @@ class LayoutTests(unittest.TestCase):
                 for name in names:
                     self.assertNotIn(name.split(".")[0], {"bot", "telegram_bot"}, path)
 
+    def test_backend_is_imported_as_app(self):
+        """from backend.app... створило б другу копію налаштувань."""
+        for folder in ("backend/app", "telegram_bot", "tests"):
+            for path in (ROOT / folder).rglob("*.py"):
+                for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                    if isinstance(node, ast.ImportFrom):
+                        self.assertNotEqual((node.module or "").split(".")[0], "backend", path)
+
     def test_frontend_dependencies(self):
         directory = ROOT / "frontend"
         html = (directory / "index.html").read_text(encoding="utf-8")
-        self.assertIn('type="module" src="app.js"', html)
+        self.assertIn('type="module" src="src/main.js"', html)
         paths = re.findall(r'(?:src|href)="([^"]+)"', html)
         pending = [directory / path.lstrip("/") for path in paths if path != "/"]
         seen = set()
@@ -34,9 +42,9 @@ class LayoutTests(unittest.TestCase):
                 continue
             seen.add(path)
             if path.suffix == ".js":
-                imports = re.findall(r"from ['\"]([.][^'\"]+)['\"]", path.read_text(encoding="utf-8"))
+                imports = re.findall(r"(?:from|import) ['\"]([.][^'\"]+)['\"]", path.read_text(encoding="utf-8"))
                 pending.extend(path.parent / name for name in imports)
-        self.assertEqual(set(directory.glob("*.js")), {p for p in seen if p.suffix == ".js"})
+        self.assertEqual(set(directory.rglob("*.js")), {p for p in seen if p.suffix == ".js"})
 
 
 if __name__ == "__main__":
