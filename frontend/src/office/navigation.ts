@@ -1,4 +1,5 @@
 import { statusOf } from '../lib/finance'
+import { canReport, canRestore, isForeman, isPto } from '../lib/permissions'
 import type { Office, Request, Role } from '../types'
 
 export interface NavItem {
@@ -12,6 +13,7 @@ export interface NavItem {
 const everyone = () => true
 
 const LIST_ICON = 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 8h8M8 12h8M8 16h6'
+const REPORT_ICON = 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6'
 
 // Порядок пунктів у меню.
 export const NAV_ITEMS: NavItem[] = [
@@ -20,6 +22,14 @@ export const NAV_ITEMS: NavItem[] = [
   {
     path: '/closed', title: 'Закриті заявки', icon: LIST_ICON, allowed: everyone,
     count: requests => requests.filter(r => statusOf(r) === 'closed').length,
+  },
+  {
+    path: '/reports', title: 'Погодження звітів', icon: REPORT_ICON, allowed: isForeman,
+    count: (requests, role) => requests.filter(r => canReport(role, r)).length,
+  },
+  {
+    path: '/trash', title: 'Кошик', icon: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7', allowed: role => isForeman(role) || isPto(role),
+    count: (requests, role) => requests.filter(r => canRestore(role, r)).length,
   },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]

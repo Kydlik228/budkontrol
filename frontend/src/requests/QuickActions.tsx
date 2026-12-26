@@ -1,5 +1,6 @@
 import Button from '../components/Button'
 import { useDialog } from '../dialog/DialogContext'
+import ForemanActions from '../foreman/ForemanActions'
 import type { Request } from '../types'
 import RequestDetails from './RequestDetails'
 
@@ -9,6 +10,7 @@ function QuickActions({ request }: { request: Request }) {
 
   return (
     <div className="flex flex-wrap gap-1.5 max-md:*:flex-1">
+      <ForemanActions request={request} size="sm" />
       <Button size="sm" onClick={() => dialog.open(<RequestDetails id={request.id} />)}>Деталі</Button>
     </div>
   )

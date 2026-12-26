@@ -1,7 +1,9 @@
 import PageHeading from '../components/PageHeading'
 import Panel from '../components/Panel'
+import ForemanHome from '../foreman/ForemanHome'
 import { due, outstanding, paid, pendingReports, statusOf, sum } from '../lib/finance'
 import { money } from '../lib/format'
+import { isForeman } from '../lib/permissions'
 import { useOffice } from '../office/OfficeContext'
 import { MEASURES } from '../requests/measures'
 import Registry from '../requests/Registry'
@@ -17,6 +19,11 @@ const HEADINGS: Record<Exclude<Role, 'foreman'>, [title: string, description: st
 }
 
 function DashboardPage() {
+  const { role } = useOffice()
+  return isForeman(role) ? <ForemanHome /> : <OfficeDashboard />
+}
+
+function OfficeDashboard() {
   const { active, role } = useOffice()
   const [title, description] = HEADINGS[role as keyof typeof HEADINGS]
 

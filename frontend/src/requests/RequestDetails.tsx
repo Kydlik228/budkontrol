@@ -9,6 +9,7 @@ import { formatDate, formatTime, money } from '../lib/format'
 import { isPto } from '../lib/permissions'
 import { useOffice } from '../office/OfficeContext'
 import type { Legacy, Request } from '../types'
+import RequestActions from './RequestActions'
 import CoreSummary from './CoreSummary'
 import ReceiptGallery from './ReceiptGallery'
 import ReportEntry, { Documents } from './ReportEntry'
@@ -48,6 +49,7 @@ function Content({ request: r }: { request: Request }) {
         {r.stage === 'approved' && <span>Погоджено <b className="text-base">{money(r.approved)}</b></span>}
       </p>
 
+      <RequestActions request={r} />
       <CoreSummary request={r} />
       {r.legacy && <LegacyNotice legacy={r.legacy} />}
       {r.note && (
