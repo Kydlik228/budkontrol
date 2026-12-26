@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+import copy
 from datetime import datetime, timezone
 from typing import Any
 
@@ -11,13 +11,13 @@ from app.meta.repository import MetaRepository
 from app.notifications.service import NotificationService
 from app.office.snapshot import SnapshotService, restore_deadline
 from app.requests.attachments.service import AttachmentService, Upload
-from app.requests.operations.rules_engine import run_rules
+from app.requests.operations.rules import Actor, Change, Member, Row, RulesContext, run_rules
+from app.requests.operations.rules.engine import CREATE_ACTIONS
+from app.requests.operations.rules.transfer import MAX_TARGETS
 from app.requests.requests.repository import RequestRepository
 from app.users.users.repository import UserRepository
 
 OPERATION_ROLES = ("administrator", "foreman", "pto", "accountant")
-CREATE_ACTIONS = ("new", "newReceipt")
-MAX_TARGETS = 10
 # Поля без окремих колонок, зберігаються в meta під ключем v23:<id>.
 EXTRA_FIELDS = (
     "kind", "receiptType", "receipts", "attachments", "archivedAttachments", "workFlags",
@@ -32,7 +32,7 @@ def hryvnia_to_kop(value: float) -> int:
 
 
 class OperationService:
-    """Виконує дії із заявками: правила перевіряє Node.js, результат зберігає база."""
+    """Виконує дії із заявками: перевіряє їх правилами (rules/) і зберігає результат."""
 
     def __init__(
         self,
@@ -82,27 +82,23 @@ class OperationService:
         if action == "restoreRequest":
             return self._restore(user, payload, previous.get(payload["id"]))
 
-        output = run_rules({
-            "user": {
-                "name": user["full_name"], "role": user["role"],
-                "engineer": user.get("engineer", ""), "email": str(user["tg_id"]),
-            },
-            "payload": payload,
-            "uploads": [upload.info for upload in uploads],
-            "projects": snapshot["projects"],
-            "members": [
-                {"name": m["full_name"], "engineer": m["engineer"], "email": str(m["tg_id"])}
-                for m in self.user_repo.get_all("foreman")
+        output = run_rules(RulesContext(
+            actor=Actor(user["tg_id"], user["full_name"], user["role"], user.get("engineer") or ""),
+            payload=payload,
+            uploads=[upload.info for upload in uploads],
+            projects=snapshot["projects"],
+            members=[
+                Member(m["tg_id"], m["full_name"], m["engineer"]) for m in self.user_repo.get_all("foreman")
             ],
-            "rows": [self._rules_row(request) for request in previous.values()],
-            "next": self.request_repo.next_id() if creating else None,
-        })
-        for change in output["changes"]:
-            self._save_change(user, change, previous.get(change["id"], {}))
+            rows=[self._rules_row(request) for request in previous.values()],
+            next_id=self.request_repo.next_id() if creating else None,
+        ))
+        for change in output.changes:
+            self._save_change(user, change, previous.get(change.id, {}))
         if creating:
-            self.meta_repo.put(client_key, output["result"]["id"])
+            self.meta_repo.put(client_key, output.id)
         self.attachments.save(uploads)
-        return output["result"]
+        return {"id": output.id}
 
     @staticmethod
     def _affected_ids(payload: dict[str, Any], creating: bool) -> list[int]:
@@ -114,15 +110,13 @@ class OperationService:
             raise ValueError("Перевірте номер заявки")
         return ids
 
-    def _rules_row(self, request: dict[str, Any]) -> dict[str, Any]:
+    def _rules_row(self, request: dict[str, Any]) -> Row:
         found = self.request_repo.get_owner_and_stage(request["id"])
-        owner = found[0] if found else None
-        return {
-            "id": request["id"],
-            "version": request["version"],
-            "creator_email": str(owner) if owner else "",
-            "record": json.dumps(request, ensure_ascii=False),
-        }
+        # Правила змінюють запис, а для збереження потрібен і попередній стан.
+        return Row(
+            id=request["id"], version=request["version"], owner=found[0] if found else None,
+            record=copy.deepcopy(request),
+        )
 
     # -- Кошик --------------------------------------------------------------
 
@@ -148,14 +142,14 @@ class OperationService:
 
     # -- Збереження ---------------------------------------------------------
 
-    def _save_change(self, user: dict[str, Any], change: dict[str, Any], old: dict[str, Any]) -> None:
-        record, request_id = change["record"], change["id"]
+    def _save_change(self, user: dict[str, Any], change: Change, old: dict[str, Any]) -> None:
+        record, request_id = change.record, change.id
         cancelled = record["stage"] == "cancelled"
         if cancelled:
             self.meta_repo.put(f"cancel:{request_id}", True)
         values = {
             "project": record["project"],
-            "person_tg_id": int(change["creator"]) if change["creator"] else None,
+            "person_tg_id": change.owner,
             "person": record["person"],
             "engineer": record.get("engineer", ""),
             "executor": record["executor"],

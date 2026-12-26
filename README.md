@@ -36,7 +36,7 @@
 | projects | Об’єкти та їхні команди |
 | requests/requests | Заявки: створення, погодження, повернення |
 | requests/work_items, payments, reports, refunds, attachments, history | Записи, що належать заявці |
-| requests/operations | Дії з кабінету. Фінансові правила лежать у rules/*.mjs |
+| requests/operations | Дії з кабінету. Фінансові правила лежать у rules/: foreman.py, pto.py, accounting.py, transfer.py |
 | office | Дані головної сторінки кабінету |
 | notifications, editors, backups, training, meta | Сповіщення, одночасне редагування, копії, навчальний режим, таблиця meta |
 | core | Налаштування, база, HTTP, збирання сервісів (factories.py, deps.py) |
@@ -48,7 +48,7 @@
 
 Усе працює на вашому комп’ютері: Railway і Telegram-бот не потрібні.
 
-Потрібні Python 3.12 або 3.13, Poetry 2, Node.js 24 і PostgreSQL 16.
+Потрібні Python 3.12 або 3.13, Poetry 2 і PostgreSQL 16. Node.js 24 потрібен лише для тестів інтерфейсу.
 
 Команди виконуйте з папки `backend/`:
 
@@ -100,7 +100,7 @@ poetry run alembic check
 Під час розробки інтерфейсу можна запустити лише сервер з окремою локальною базою. Для тестів використовуйте тимчасові дані. Зміни дозволів завжди перевіряйте на сервері.
 
 
-Запуск через Docker або python run_all.py з Python 3.12 та Node.js 24. Запускайте лише один екземпляр бота. Для бота обов’язково вкажіть BK_MINI_URL з повною HTTPS-адресою /webapp/. Сервер використовує frontend/ для обох адрес. Залиште постійний диск /app/data підключеним.
+Запуск через Docker або python run_all.py з Python 3.12. Запускайте лише один екземпляр бота. Для бота обов’язково вкажіть BK_MINI_URL з повною HTTPS-адресою /webapp/. Сервер використовує frontend/ для обох адрес. Залиште постійний диск /app/data підключеним.
 
 ## Telegram
 
@@ -116,12 +116,13 @@ poetry run alembic check
 
 ## Бізнес-правила та дані
 
-Вебсайт і бот використовують Telegram ID та спільний PostgreSQL. У Docker є Python 3.12 та Node.js 24 для правил operations у backend/app/requests/operations/rules/. Для локального запуску обидві програми мають бути в PATH. Змінні доступу BK_OFFICE_ADMINS, BK_TEST_TG_ID, BK_TEST_NAME, BK_TRAINING_ACCOUNTS, BK_PROTECTED_PTO_ADMINS та BK_PROTECTED_PENDING_ADMINS залишаються на сервері. Червоною штриховкою позначені лише записи спільного навчального реєстру training-shared.sqlite. Працівників змінює адміністратор. Застосунок не потребує входу через ChatGPT, D1 або R2.
+Вебсайт і бот використовують Telegram ID та спільний PostgreSQL. Правила дій із заявками лежать у backend/app/requests/operations/rules/: це чистий Python без бази та HTTP. Змінні доступу BK_OFFICE_ADMINS, BK_TEST_TG_ID, BK_TEST_NAME, BK_TRAINING_ACCOUNTS, BK_PROTECTED_PTO_ADMINS та BK_PROTECTED_PENDING_ADMINS залишаються на сервері. Червоною штриховкою позначені лише записи спільного навчального реєстру training-shared.sqlite. Працівників змінює адміністратор. Застосунок не потребує входу через ChatGPT, D1 або R2.
 
 Робочі дані чеків, ознак перевірки, перенесень і проведення 1С доповнюють наявні таблиці через meta. Ключі v23:, project:, cancel: та client: необхідні для відновлення. Попередні об’єкти без явно призначеної команди доступні обом командам. Вкладка 1С фіксує ручне підтвердження бухгалтера. Файли на постійному томі /app/data у documents, training-documents та uploads. Для відновлення зберігайте і том, і PostgreSQL. Excel та JSON не містять байтів фото.
 
-Перевірки у тимчасовому SQLite з Node.js 24, з кореня репозиторію:
+Перевірки з кореня репозиторію. test_shared і test_v23 працюють у тимчасовому SQLite та потребують Node.js 24:
 ```
+poetry -P backend run python -m tests.test_rules
 poetry -P backend run python -m tests.test_layout
 poetry -P backend run python -m tests.test_shared
 poetry -P backend run python -m tests.test_v23
