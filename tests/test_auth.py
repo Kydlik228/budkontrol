@@ -43,7 +43,7 @@ class AuthTests(unittest.TestCase):
         for table in ("users", "credentials", "two_factor", "web_access", "login_attempts"):
             self.db.db.conn.execute(f"DELETE FROM {table}")
         for uid, name, role, team in (
-            (1, "Адмін", "pto", ""), (2, "Другий", "pto", ""), (3, "Прораб", "foreman", "Саша"),
+            (1, "Адмін", "pto", ""), (2, "Другий", "pto", ""), (3, "Виконроб", "foreman", "Саша"),
             (4, "Бухгалтер", "accountant", ""),
         ):
             self.db.user_repo.upsert(uid, "", name, role, team)
@@ -95,7 +95,7 @@ class AuthTests(unittest.TestCase):
     def test_wrong_login_and_password_look_the_same(self):
         self.db.credentials.create(3, "foreman", PASSWORD)
         self.assertEqual(self.login("foreman", "x", 401), self.login("nobody", "x", 401))
-        self.db.user_repo.upsert(3, "", "Прораб", "blocked", active=0)
+        self.db.user_repo.upsert(3, "", "Виконроб", "blocked", active=0)
         self.assertEqual(self.login("foreman", status=401), self.login("nobody", "x", 401))
 
     def test_password_attempts_are_limited(self):
@@ -113,7 +113,7 @@ class AuthTests(unittest.TestCase):
         self.assertNotIn(PASSWORD, stored)
 
     def test_temporary_password_must_be_changed(self):
-        created = self.as_admin("staff", {"name": "Новий Прораб", "role": "foreman", "engineer": "Олег", "login": "New.One"})
+        created = self.as_admin("staff", {"name": "Новий Виконроб", "role": "foreman", "engineer": "Олег", "login": "New.One"})
         self.assertEqual(created["login"], "new.one")
         step = self.login("new.one", created["password"])
         self.assertEqual(step["step"], "password")

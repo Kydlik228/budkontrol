@@ -72,7 +72,7 @@ function engineerOptions(selected = '') {
   return ENGINEERS.map(n => '<option ' + (selected === n ? 'selected' : '') + '>' + esc(n) + '</option>').join('');
 }
 
-// Головного інженера обирають лише для прораба.
+// Головного інженера обирають лише для виконроба.
 function watchRole() {
   $('#staffRole').onchange = () => {
     const show = $('#staffRole').value === 'foreman';

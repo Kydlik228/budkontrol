@@ -14,7 +14,7 @@ OfficeUser = Annotated[dict[str, Any], Depends(BrowserUserDep("Увійдіть 
 @router.get("/office", summary="Усі дані кабінету")
 def get_office(user: OfficeUser, live: LiveServices) -> dict[str, Any]:
     """
-    Нічого вводити не треба. Кожен бачить лише те, що дозволяє роль: прораб свої заявки, інженер своєї команди.
+    Нічого вводити не треба. Кожен бачить лише те, що дозволяє роль: виконроб свої заявки, інженер своєї команди.
 
     **Що взяти з відповіді для інших роутів:**
 
@@ -26,7 +26,7 @@ def get_office(user: OfficeUser, live: LiveServices) -> dict[str, Any]:
     | `requests[].corrections[].id` | `correctionId` для `correct1c` |
     | `requests[].attachments[].key` | `key` для **GET /api/file** |
     | `projects[].name` | Назва об’єкта для нової заявки |
-    | `members[]` | Прораби (бачать ПТО та адміністратор) |
+    | `members[]` | Виконроби (бачать ВТВ та адміністратор) |
     | `staff[].id` | `uid` працівника (бачить лише адміністратор) |
     | `user`, `contacts` | Ваш профіль і адміністратори, до яких можна звернутися |
     """

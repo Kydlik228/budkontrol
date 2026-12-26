@@ -37,7 +37,7 @@ function receiptDuplicateHint(r) {
 function receiptShortcuts() {
   const labels = {
     materials: 'Матеріали',
-    car: 'Заправка авто',
+    car: 'Заправлення авто',
     generator: 'Генератор'
   };
   return Object.keys(RECEIPT_TYPES).map(type => '<button class="shortcut receipt-shortcut receipt-' + type +
@@ -100,7 +100,7 @@ function receiptRow(index, existing, r) {
 function receiptForm(r = null, type = 'materials') {
   if (uiState.role !== 'foreman' || r && (r.kind !== 'receipt' || !canForemanEdit(r))) return;
   if (!projectChoices(r).length) {
-    notify('ПТО або головний інженер має спочатку закріпити об’єкт за вашою командою.');
+    notify('ВТВ або головний інженер має спочатку закріпити об’єкт за вашою командою.');
     return;
   }
   if (r) type = r.receiptType || 'legacy';
@@ -117,7 +117,7 @@ function receiptForm(r = null, type = 'materials') {
     });
   openModal(r ? label + ' · №' + esc(requestNo(r)) : label, form('<div class="compact-op"><b>' + esc(people.foreman) + '</b> · ' + esc(uiState.currentUser?.engineer || '') +
     '</div>' +
-    selectField('Об’єкт', 'project', projectChoices(r), r?.project) + (r?.note ? '<div class="foreman-return"><b>❗ Коментар ПТО</b><p>' + esc(r.note) + '</p></div>' : '') +
+    selectField('Об’єкт', 'project', projectChoices(r), r?.project) + (r?.note ? '<div class="foreman-return"><b>❗ Коментар ВТВ</b><p>' + esc(r.note) + '</p></div>' : '') +
     '<p class="receipt-instruction">Вкажіть суму кожного чека та додайте його фото.</p><div id="receiptRows">' + (originals.length ? originals.map(x => receiptRow(++uiState.receiptSeq, x, r)).join('') : receiptRow(++uiState.receiptSeq, null, r)) +
     '</div><button type="button" class="btn" id="addReceipt">＋ Додати чек</button><div class="receipt-total"><span>Усього до відшкодування</span><strong id="receiptTotal">0,00 ₴</strong></div><details class="optional-details"><summary>Коментар (необов’язково)</summary>' +
     textField('Коментар', 'description', r?.description || '') +
@@ -202,7 +202,7 @@ function receiptForm(r = null, type = 'materials') {
       receiptItems,
       description: fd.get('description'),
       due: r?.due || today()
-    }), uploads, 'Чеки передано в ПТО.', true);
+    }), uploads, 'Чеки передано у ВТВ.', true);
   });
   refresh();
 }

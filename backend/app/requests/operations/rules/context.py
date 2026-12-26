@@ -21,7 +21,7 @@ class Actor:
 
 @dataclass(frozen=True)
 class Member:
-    """Прораб, якому можна передати заявку."""
+    """Виконроб, якому можна передати заявку."""
     tg_id: int
     name: str
     engineer: str
@@ -94,7 +94,7 @@ class Operation:
 
     @property
     def is_editable_draft(self) -> bool:
-        """Прораб може змінювати заявку, доки з нею нічого не зробили."""
+        """Виконроб може змінювати заявку, доки з нею нічого не зробили."""
         r = self.record
         return (
             self.is_owner and r["stage"] in ("new", "returned") and r["approved"] == 0

@@ -21,7 +21,7 @@ _role_header = APIKeyHeader(
     name="X-Test-Role", scheme_name="2-Role", auto_error=False,
     description=(
         "Необов’язково. Лише для адміністратора, решті лишити порожнім. `administrator`: робочі дані з правами адміністратора. "
-        "`officePto`: робочі дані як ПТО. `foreman`, `pto`, `accountant`, `manager`, `engineerS`, `engineerO`: "
+        "`officePto`: робочі дані як ВТВ. `foreman`, `pto`, `accountant`, `manager`, `engineerS`, `engineerO`: "
         "навчальний кабінет цієї ролі, справжні заявки не змінюються."
     ),
 )

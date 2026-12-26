@@ -39,7 +39,7 @@ ACTION = json_body(
             "Нова роль: foreman, pto, accountant, manager, engineerS, engineerO. "
             "blocked: закрити доступ. keep: лишити роль і змінити лише ПІБ"
         )),
-        "engineer": ("string", "Команда прораба: Саша або Олег. Для інших ролей не потрібно"),
+        "engineer": ("string", "Команда виконроба: Саша або Олег. Для інших ролей не потрібно"),
         "newName": ("string", "Нове ПІБ, необов’язково. Тоді потрібен і oldName"),
         "oldRole": ("string", "Теперішня роль (staff[].role). Якщо вона вже інша, зміну буде відхилено"),
         "oldEngineer": ("string", "Теперішня команда (staff[].engineer), може бути порожня"),

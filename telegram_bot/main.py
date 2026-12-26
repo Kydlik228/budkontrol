@@ -162,15 +162,15 @@ class BudKontrolBot(CommandHandlers, NotificationDelivery):
         if not list(settings.BACKUPS_DIR.glob("budkontrol-backup-*.json")):
             try:
                 jp, _ = self.services.backups.save_to_disk()
-                log.info("Створено стартовий бекап: %s", jp.name)
+                log.info("Створено стартову резервну копію: %s", jp.name)
             except Exception as e:
-                log.warning("Помилка стартового бекапу: %s", e)
+                log.warning("Помилка стартової резервної копії: %s", e)
         while not self.stop_event.wait(interval):
             try:
                 jp, _ = self.services.backups.save_to_disk()
-                log.info("Автобекап збережено: %s", jp.name)
+                log.info("Автоматичну резервну копію збережено: %s", jp.name)
             except Exception as e:
-                log.warning("Помилка автобекапу: %s", e)
+                log.warning("Помилка автоматичної резервної копії: %s", e)
 
     def run(self) -> None:
         me = self.tg.call("getMe", timeout=20)

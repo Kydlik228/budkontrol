@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     APP_URL: str = Field("", validation_alias="BK_MINI_URL")
 
     # --- Вхід ---
-    # Чи обов'язковий Google Authenticator для адміністраторів, бухгалтерії та ПТО
+    # Чи обов'язковий Google Authenticator для адміністраторів, бухгалтерії та ВТВ
     TWO_FACTOR_REQUIRED: bool = True
     # Ключ Fernet, яким зашифровано секрети в базі
     TWO_FACTOR_KEY: str = ""
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
     # --- Доступ ---
     ADMIN_IDS: Annotated[frozenset[int], NoDecode] = frozenset()
     OFFICE_ADMINS: dict[str, str] = Field(default_factory=dict, validation_alias="BK_OFFICE_ADMINS")
-    # Захищені адміністратори: перші отримують роль ПТО, другі очікують призначення.
+    # Захищені адміністратори: перші отримують роль ВТВ, другі очікують призначення.
     PROTECTED_PTO_ADMINS: Annotated[tuple[str, ...], NoDecode] = Field((), validation_alias="BK_PROTECTED_PTO_ADMINS")
     PROTECTED_PENDING_ADMINS: Annotated[tuple[str, ...], NoDecode] = Field(
         (), validation_alias="BK_PROTECTED_PENDING_ADMINS"

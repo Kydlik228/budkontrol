@@ -1,4 +1,4 @@
-"""Одноразовий перенос старої бази SQLite до PostgreSQL. Викликає run_all.py."""
+"""Одноразове перенесення старої бази SQLite до PostgreSQL. Викликає run_all.py."""
 from __future__ import annotations
 
 import sqlite3

@@ -16,7 +16,7 @@ function projectsPage() {
     e,
     items: uiState.projectCatalog.filter(p => (p.engineer || '') === e)
   }));
-  return heading('Об’єкти будівництва', 'Об’єкти доступні прорабам лише їхньої команди.') +
+  return heading('Об’єкти будівництва', 'Об’єкти доступні виконробам лише їхньої команди.') +
     '<section class="panel project-add-panel"><h2>Додати об’єкт</h2><form id="addProjectForm" class="project-add"><label for="projectName">Назва об’єкта<input id="projectName" name="name" required maxlength="160" placeholder="Наприклад, реконструкція ліцею"></label>' + (own ? '<label>Головний інженер<input value="' + esc(teamLabel(own)) + '" disabled></label>' : '<label>Головний інженер<select name="engineer" required>' + projectTeamOptions() + '</select></label>') +
     '<button class="btn primary" type="submit">Додати об’єкт</button></form></section>' + groups.map(({
     e,
@@ -26,7 +26,7 @@ function projectsPage() {
     esc(e ? teamLabel(e) : 'Без інженера') +
     '</h2><span>' +
     items.length +
-    ' об’єктів</span></div>' + (!e && items.length ? '<p class="notice project-assignment-note">Призначте інженера існуючим об’єктам, щоб прораби могли подавати нові заявки.</p>' : '') + (items.length ? '<div class="project-grid">' + items.map(p => {
+    ' об’єктів</span></div>' + (!e && items.length ? '<p class="notice project-assignment-note">Призначте інженера наявним об’єктам, щоб виконроби могли подавати нові заявки.</p>' : '') + (items.length ? '<div class="project-grid">' + items.map(p => {
     const a = scoped().filter(r => r.project === p.name);
     return '<article class="project-card"><div><h3>' + esc(p.name) +
       '</h3><div class="project-stat"><span>Заявок: <b>' +

@@ -14,7 +14,7 @@ const volumeLine = r => '<p class="work-volume"><span>' + (isReceipt(r) ? 'Че�
   '</b></p>';
 const workSummary = r => isReceipt(r) ? receiptLabel(r) : worksOf(r).length > 1 ? worksOf(r)[0].title + ' та ще ' + (worksOf(r).length - 1) : r.title;
 const markedWork = (r, i) => Array.isArray(r?.workFlags) && r.workFlags.includes(i + 1);
-const workFlagSummary = r => Array.isArray(r?.workFlags) && r.workFlags.length ? 'Зауваження ПТО до робіт: ' + r.workFlags.map(n => '№' + n).join(', ') : '';
+const workFlagSummary = r => Array.isArray(r?.workFlags) && r.workFlags.length ? 'Зауваження ВТВ до робіт: ' + r.workFlags.map(n => '№' + n).join(', ') : '';
 
 function workReviewPicker(r) {
   if (isReceipt(r) || !worksOf(r).length) return '';
@@ -38,7 +38,7 @@ function workDetails(r) {
   const w = worksOf(r);
   return '<section class="work-detail"><h3>Перелік робіт (' + w.length +
     ')</h3><div class="work-detail-scroll"><table><thead><tr><th>№</th><th>Назва роботи</th><th>Од. виміру</th><th>Кількість</th><th>Ціна за од.</th><th>Сума</th></tr></thead><tbody>' +
-    w.map((x, i) => '<tr' + (markedWork(r, i) ? ' class="work-flagged"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(x.title) + (markedWork(r, i) ? '<div class="work-flag-label">Зауваження ПТО</div>' : '') +
+    w.map((x, i) => '<tr' + (markedWork(r, i) ? ' class="work-flagged"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(x.title) + (markedWork(r, i) ? '<div class="work-flag-label">Зауваження ВТВ</div>' : '') +
     '</td><td>' +
     esc(x.unit || '—') +
     '</td><td>' +
@@ -65,11 +65,11 @@ function workRow(r, existing, i) {
   const w = existing[i] || {},
     n = i + 1;
   return '<div class="work-edit-row priced-row' + (markedWork(r, i) ? ' work-flagged' : '') +
-    '"><span class="work-row-num"' + (markedWork(r, i) ? ' title="Зауваження ПТО"' : '') +
+    '"><span class="work-row-num"' + (markedWork(r, i) ? ' title="Зауваження ВТВ"' : '') +
     '>' +
     n +
     '</span><label class="work-name"><span>Робота ' +
-    n + (markedWork(r, i) ? ' · Зауваження ПТО' : '') +
+    n + (markedWork(r, i) ? ' · Зауваження ВТВ' : '') +
     '</span><input aria-label="Назва роботи ' +
     n +
     '" name="title' +

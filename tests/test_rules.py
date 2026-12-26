@@ -6,12 +6,12 @@ from app.common.errors import AppError
 from app.requests.operations.rules import Actor, Member, Row, RulesContext, run_rules
 from app.requests.operations.rules.validation import clean_date, format_money, to_cents
 
-FOREMAN = Actor(1, "Прораб", "foreman", "Саша")
+FOREMAN = Actor(1, "Виконроб", "foreman", "Саша")
 OTHER_FOREMAN = Actor(2, "Інший", "foreman", "Олег")
-PTO = Actor(3, "ПТО", "pto")
+PTO = Actor(3, "ВТВ", "pto")
 ACCOUNTANT = Actor(4, "Бухгалтер", "accountant")
 PROJECTS = [{"name": "Дім", "engineer": "Саша"}, {"name": "Склад", "engineer": "Олег"}]
-MEMBERS = [Member(1, "Прораб", "Саша"), Member(2, "Інший", "Олег")]
+MEMBERS = [Member(1, "Виконроб", "Саша"), Member(2, "Інший", "Олег")]
 TODAY = today_kyiv()
 
 
@@ -83,7 +83,7 @@ class RequestTests(RulesTestCase):
         self.assertEqual(row.record["amount"], 0.03)
 
     def test_create_checks(self):
-        self.fails(403, "призначений прораб", PTO, None, "new", **self.work_fields())
+        self.fails(403, "призначений виконроб", PTO, None, "new", **self.work_fields())
         self.fails(400, "об’єкт", FOREMAN, None, "new", **self.work_fields(project="Склад"))
         self.fails(400, "Некоректна кількість", FOREMAN, None, "new", **self.work_fields(quantity=0))
         self.fails(400, "Загальна сума", FOREMAN, None, "new", **self.work_fields(price=0))
@@ -100,7 +100,7 @@ class RequestTests(RulesTestCase):
 
     def test_return_and_edit(self):
         row = self.new_request()
-        self.fails(400, "коментар ПТО", PTO, row, "approve", amount=150, workFlags=[1])
+        self.fails(400, "коментар ВТВ", PTO, row, "approve", amount=150, workFlags=[1])
         self.run_action(PTO, row, "return", note="виправити", workFlags=[1])
         self.assertEqual((row.record["stage"], row.record["workFlags"]), ("returned", [1]))
         self.run_action(FOREMAN, row, "edit", **self.work_fields(price=60))
@@ -189,7 +189,8 @@ class MoneyFlowTests(RulesTestCase):
         self.run_action(PTO, row, "ptoEdit", **self.work_fields(price=60, reason="ціна", approved=180, person="Інший"))
         self.assertEqual((row.owner, row.record["engineer"], row.record["approved"]), (2, "Олег", 180))
         correction = row.record["corrections"][0]
-        self.assertIn("Прораб → Інший", correction["detail"])
+        self.assertIn(f"№{row.id} · ", correction["detail"])
+        self.assertIn("Виконроб → Інший", correction["detail"])
         self.run_action(ACCOUNTANT, row, "correct1c", correctionId=correction["id"])
         self.fails(409, "вже проведено", ACCOUNTANT, row, "correct1c", correctionId=correction["id"])
 
@@ -206,7 +207,7 @@ class MoneyFlowTests(RulesTestCase):
 
         fields = {"reportId": report_id, "reason": "не та заявка"}
         self.fails(400, "точно дорівнювати", PTO, source, "transferReport", targets=targets(60, 39.99), **fields)
-        self.fails(403, "Лише ПТО", ACCOUNTANT, source, "transferReport", targets=targets(60, 40), **fields)
+        self.fails(403, "Лише ВТВ", ACCOUNTANT, source, "transferReport", targets=targets(60, 40), **fields)
         self.run_action(PTO, source, "transferReport", targets=targets(60, 40), **fields)
         self.assertEqual(source.record["reports"][0]["state"], "moved")
         self.assertEqual([row.record["reports"][0]["amount"] for row in (first, second)], [60, 40])

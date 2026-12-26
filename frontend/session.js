@@ -98,7 +98,7 @@ async function refresh(force = false) {
     picker.hidden = picker.disabled = !admin;
     testPicker.hidden = testPicker.disabled = !showRoles;
     picker.innerHTML = admin ? (uiState.training ? '<option disabled value="training">Тест · ' + esc(roles[uiState.role]) + '</option>' : '') + (!uiState.training && uiState.role !== 'administrator' && uiState.role !== 'pto' ? '<option disabled value="working">' + esc(roles[uiState.role]) + '</option>' : '') +
-      '<option value="officePto">ПТО</option><option value="administrator">Адміністратор</option><option value="selfRole">Змінити мою роль…</option>' : '';
+      '<option value="officePto">ВТВ</option><option value="administrator">Адміністратор</option><option value="selfRole">Змінити мою роль…</option>' : '';
     testPicker.innerHTML = showRoles ? '<option value="">Тестова роль</option>' +
       Object.entries(roles).filter(([v]) => v !== 'administrator').map(([v, n]) => '<option value="' + v + '">Тест · ' + n + '</option>').join('') : '';
     function resetMenus() {

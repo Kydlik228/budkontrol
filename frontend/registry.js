@@ -64,13 +64,13 @@ function metrics(arr) {
 
 function filters() {
   return '<div class="filters">' + (!['issued', 'reported'].includes(uiState.view) ? numberSortControl() : '') +
-    '<input id="search" placeholder="Пошук за номером, назвою, прорабом" aria-label="Пошук" value="' +
+    '<input id="search" placeholder="Пошук за номером, назвою, виконробом" aria-label="Пошук" value="' +
     esc(uiState.query) +
     '"><select id="objectFilter" aria-label="Об’єкт"><option value="">Всі об’єкти</option>' +
     filterProjects().map(p => '<option ' + (p === uiState.projectFilter ? 'selected' : '') + '>' + esc(p) + '</option>').join('') +
     '</select><select id="statusFilter" aria-label="Статус"><option value="">Всі статуси</option>' +
     Object.entries(statuses).filter(([k]) => k !== 'cancelled').map(([k, v]) => '<option value="' + k + '" ' + (k === uiState.statusFilter ? 'selected' : '') + '>' + v + '</option>').join('') +
-    '</select>' + (uiState.role !== 'foreman' ? '<select id="personFilter" aria-label="Прораб"><option value="">Всі прораби</option>' +
+    '</select>' + (uiState.role !== 'foreman' ? '<select id="personFilter" aria-label="Виконроб"><option value="">Всі виконроби</option>' +
     [...new Set(scoped().map(r => r.person))].map(p => '<option ' + (p === uiState.personFilter ? 'selected' : '') + '>' + esc(p) + '</option>').join('') +
     '</select><select id="engineerFilter" aria-label="Головний інженер"><option value="">Всі інженери</option>' +
     [...ENGINEERS, 'Не призначено'].map(n => '<option ' + (uiState.engineerFilter === n ? 'selected' : '') + '>' + esc(n) + '</option>').join('') +
@@ -124,7 +124,7 @@ function tableBody(arr) {
   if (uiState.role === 'foreman' && uiState.requestLayout === 'cards') return layoutSwitch() + foremanList(arr);
   if (hasRole('pto') && uiState.view === 'queue') return approvalQueueRows(arr);
   return (uiState.role === 'foreman' ? layoutSwitch() : '') +
-    '<div class="scroll compact-register-scroll"><table class="compact-register"><thead><tr><th>Заявка / дата</th><th>Прораб / об’єкт</th><th>Роботи / чеки</th>' +
+    '<div class="scroll compact-register-scroll"><table class="compact-register"><thead><tr><th>Заявка / дата</th><th>Виконроб / об’єкт</th><th>Роботи / чеки</th>' +
     coreMeasures.map(([l, f, k]) => '<th class="' + k + '">' + l + '</th>').join('') +
     '<th>Статус</th></tr></thead><tbody>' +
     arr.map(r => '<tr><td><button class="link-button" data-open="' + r.id + '">№' + esc(requestNo(r)) +
@@ -211,7 +211,7 @@ function foremanList(arr) {
 function foremanHome(arr) {
   const reportable = arr.filter(r => (uiState.role !== 'foreman' || r.own) && available(r) > 0),
     revise = arr.filter(r => r.own && r.stage === 'returned');
-  return '<section class="foreman-welcome"><div class="welcome-text"><p>Кабінет прораба</p><h1>Вітаємо, ' +
+  return '<section class="foreman-welcome"><div class="welcome-text"><p>Кабінет виконроба</p><h1>Вітаємо, ' +
     esc(people.foreman.split(' ')[0]) +
     '!</h1><p>Оберіть, що потрібно зробити.</p></div><div class="foreman-total"><small>Потрібно відзвітувати</small><strong>' +
     money(sum(arr.filter(r => uiState.role !== 'foreman' || r.own).map(outstanding))) +
@@ -276,7 +276,7 @@ function groupedRows(arr) {
 
 function registry(title) {
   const a = filtered(viewRequests());
-  return (uiState.view === 'payments' ? '<section class="panel payment-summary"><h2>Підсумки по прорабах</h2><p class="sub">До видачі за погодженими заявками</p><div class="pay-summary-grid">' +
+  return (uiState.view === 'payments' ? '<section class="panel payment-summary"><h2>Підсумки по виконробах</h2><p class="sub">До видачі за погодженими заявками</p><div class="pay-summary-grid">' +
     [...new Set(a.map(r => r.person))].map(p => '<div class="pay-sum"><span>' + esc(p) + '</span><b>' + money(sum(a.filter(r => r.person === p).map(due))) +
     '</b></div>').join('') +
     '<div class="pay-sum total"><span>Всього</span><b>' +
@@ -299,7 +299,7 @@ function ledger(type, arr) {
     r,
     x
   }))).sort((a, b) => b.x.date.localeCompare(a.x.date));
-  return heading(type === 'issued' ? 'Видано коштів' : 'Відзвітовано коштів', type === 'issued' ? 'Окремі фактичні видачі коштів за заявками' : 'Погоджені ПТО звіти, включно з відшкодуваннями чеків до оплати') +
+  return heading(type === 'issued' ? 'Видано коштів' : 'Відзвітовано коштів', type === 'issued' ? 'Окремі фактичні видачі коштів за заявками' : 'Погоджені ВТВ звіти, включно з відшкодуваннями чеків до оплати') +
     '<section class="panel table-panel"><div class="table-top"><div><h2>' + (type === 'issued' ? 'Журнал видач' : 'Журнал звітів') +
     '</h2><p class="sub" id="rowCount">' +
     rows.length +
@@ -319,10 +319,10 @@ function ledgerRows(type) {
 
 function ledgerBody(type, rows) {
   if (!rows.length) return '<div class="empty">Немає операцій.</div>';
-  return '<div class="ledger-scroll"><table><thead><tr><th>Дата</th><th>№ заявки</th><th>Прораб</th><th>Назва об’єкта</th><th>' + (type === 'issued' ? 'Сума видана' : 'Сума') +
+  return '<div class="ledger-scroll"><table><thead><tr><th>Дата</th><th>№ заявки</th><th>Виконроб</th><th>Назва об’єкта</th><th>' + (type === 'issued' ? 'Сума видана' : 'Сума') +
     '</th><th>' + (type === 'issued' ? 'Примітка' : 'Кому / за що') +
     '</th><th>' + (type === 'issued' ? 'Залишок до видачі' : 'Залишок до закриття') +
-    ' (поточний)</th>' + (type === 'reported' ? '<th>Примітка ПТО</th><th>Дата погодження</th>' : '') +
+    ' (поточний)</th>' + (type === 'reported' ? '<th>Примітка ВТВ</th><th>Дата погодження</th>' : '') +
     '<th>Дія</th></tr></thead><tbody>' + rows.map(({
     r,
     x
@@ -365,7 +365,7 @@ function operationHistory(arr) {
 }
 
 function help() {
-  return '<section class="panel"><h2>Порядок роботи</h2><ol style="line-height:1.9"><li>Прораб подає заявку на роботи або відшкодування чеків (сума та фото кожного чека).</li><li>ПТО погоджує суму або повертає заявку.</li><li>Бухгалтерія записує фактичні оплати. Прораб може подати звіт за погодженою заявкою ще до оплати.</li><li>ПТО погоджує звіт. Бухгалтерія проводить погоджені чеки та звіти в 1С і підтверджує проведення в окремій вкладці.</li></ol><div class="notice">Кожен користувач входить своїм обліковим записом ChatGPT. Доступ до сайту надається за приватним запрошенням власника, а роль та команда призначаються у профілі працівника. Сама система не здійснює банківських платежів, а обліковує їх.</div></section>';
+  return '<section class="panel"><h2>Порядок роботи</h2><ol style="line-height:1.9"><li>Виконроб подає заявку на роботи або відшкодування чеків (сума та фото кожного чека).</li><li>ВТВ погоджує суму або повертає заявку.</li><li>Бухгалтерія записує фактичні оплати. Виконроб може подати звіт за погодженою заявкою ще до оплати.</li><li>ВТВ погоджує звіт. Бухгалтерія проводить погоджені чеки та звіти в обліковій програмі і підтверджує проведення в окремій вкладці.</li></ol><div class="notice">Кожен користувач входить своїм обліковим записом ChatGPT. Доступ до сайту надається за приватним запрошенням власника, а роль та команда призначаються у профілі працівника. Сама система не здійснює банківських платежів, а обліковує їх.</div></section>';
 }
 export {
   coreSummary,

@@ -116,7 +116,7 @@ class AuthService:
         if admin and requested == "administrator":
             return dict(user, role="administrator", role_label="Адміністратор", engineer="")
         if admin and requested == "officePto":
-            return dict(user, role="pto", role_label="ПТО", engineer="")
+            return dict(user, role="pto", role_label="ВТВ", engineer="")
         if requested in TEST_ROLES:
             engineer = ENGINEER_BY_ROLE.get(requested, ENGINEERS[0])
             return dict(user, tester=True, role=requested, engineer=engineer)

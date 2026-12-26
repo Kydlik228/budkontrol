@@ -138,7 +138,7 @@ class UserService:
 
     @staticmethod
     def _check_engineer(role: str, engineer: str | None) -> str:
-        """Прорабу команду обирають, інженер належить до своєї."""
+        """Виконробу команду обирають, інженер належить до своєї."""
         if role != "foreman":
             return ENGINEER_BY_ROLE.get(role, "")
         if engineer not in ENGINEERS:

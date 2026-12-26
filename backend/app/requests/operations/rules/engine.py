@@ -53,19 +53,19 @@ def cancel_request(op: Operation) -> None:
     )
     add_history(
         op.record, op.actor,
-        "Прораб відкликав заявку до погодження ПТО" if by_foreman else "Заявку видалено з робочого реєстру",
+        "Виконроб відкликав заявку до погодження ВТВ" if by_foreman else "Заявку видалено з робочого реєстру",
     )
 
 
 RULES = {
     "cancelRequest": Rule(cancel_request, lambda op: op.is_editable_draft or _by_pto(op)),
-    # Прораб
+    # Виконроб
     "edit": Rule(foreman.edit_work_request, lambda op: op.is_editable_draft and not op.is_receipt),
     "editReceipt": Rule(foreman.edit_receipt_request, lambda op: op.is_editable_draft and op.is_receipt),
     "report": Rule(
         foreman.add_report, lambda op: op.is_owner and not op.is_receipt and _in_stage(op, "approved")
     ),
-    # ПТО
+    # ВТВ
     "approve": Rule(pto.approve, lambda op: _by_pto(op) and _in_stage(op, "new")),
     "return": Rule(pto.return_request, lambda op: _by_pto(op) and _in_stage(op, "new")),
     "acceptReport": Rule(pto.accept_report, _by_pto),
@@ -121,7 +121,7 @@ def _open_operation(ctx: RulesContext, action: Any) -> Operation:
         raise ConflictError("Заявку відкликано. Перевірте кошик.")
     incomplete = (row.record.get("legacy") or {}).get("missingRequired")
     if incomplete and action not in (*LEGACY_FIX_ACTIONS, "transferReport"):
-        raise ConflictError("В історичній заявці бракує вихідних даних. Потрібна звірка з ПТО.")
+        raise ConflictError("В історичній заявці бракує вихідних даних. Потрібна звірка з ВТВ.")
     return op
 
 

@@ -1,4 +1,4 @@
-"""Дії прораба: подати, виправити, відзвітувати."""
+"""Дії виконроба: подати, виправити, відзвітувати."""
 from __future__ import annotations
 
 import uuid
@@ -11,7 +11,7 @@ from app.requests.operations.rules.context import Change, Operation, RulesContex
 from app.requests.operations.rules.fields import receipt_request_fields, work_request_fields
 from app.requests.operations.rules.validation import clean_amount, clean_text, format_money, now_iso
 
-EDIT_REASON = "Редагування прорабом до погодження"
+EDIT_REASON = "Редагування виконробом до погодження"
 WORK_REVISION_FIELDS = ("project", "amount", "workItems", "executor", "description", "due", "note", "workFlags")
 RECEIPT_REVISION_FIELDS = ("project", "amount", "description", "receipts", "receiptType", "note")
 
@@ -23,7 +23,7 @@ def pick(record: dict[str, Any], names: tuple[str, ...]) -> dict[str, Any]:
 def create_request(ctx: RulesContext) -> RulesResult:
     actor, payload = ctx.actor, ctx.payload
     if actor.role != "foreman" or actor.engineer not in ENGINEERS:
-        raise ForbiddenError("Лише призначений прораб подає заявки.")
+        raise ForbiddenError("Лише призначений виконроб подає заявки.")
     if ctx.next_id is None:
         raise RuntimeError("Для нової заявки потрібен next_id")
     clean_text(payload.get("clientId"), 80, required=True)

@@ -40,14 +40,14 @@ function requestForm(r) {
   if (isReceipt(r)) return receiptForm(r);
   if (uiState.role !== 'foreman' || r && !canForemanEdit(r)) return;
   if (!projectChoices(r).length) {
-    notify('ПТО або головний інженер має спочатку закріпити об’єкт за вашою командою.');
+    notify('ВТВ або головний інженер має спочатку закріпити об’єкт за вашою командою.');
     return;
   }
   const id = r?.id || 'після подання',
     clientId = crypto.randomUUID();
-  openModal(r ? (r.stage === 'returned' ? 'Доопрацювання заявки №' : 'Редагування заявки №') + id : 'Нова заявка на роботи', form('<div class="auto-fields">' + [['№ заявки', r ? '№' + id : 'Присвоюється сервером'], ['ПІБ прораба', people.foreman], ['Дата подання', dateFmt(r?.created || now())], ['Головний інженер', uiState.currentUser?.engineer || engineerOf({
+  openModal(r ? (r.stage === 'returned' ? 'Доопрацювання заявки №' : 'Редагування заявки №') + id : 'Нова заявка на роботи', form('<div class="auto-fields">' + [['№ заявки', r ? '№' + id : 'Присвоюється сервером'], ['ПІБ виконроба', people.foreman], ['Дата подання', dateFmt(r?.created || now())], ['Головний інженер', uiState.currentUser?.engineer || engineerOf({
     person: people.foreman
-  })]].map(([l, v]) => '<div><span>' + l + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' + selectField('Об’єкт', 'project', projectChoices(r), r?.project) + field('Виконавець', 'executor', 'text', r?.executor || '', 'required maxlength="100" placeholder="ПІБ або назва бригади"') + (r?.note ? '<div class="foreman-return"><b>' + esc(workFlagSummary(r) || 'Коментар ПТО') + '</b><p>' + esc(r.note) +
+  })]].map(([l, v]) => '<div><span>' + l + '</span><b>' + esc(v) + '</b></div>').join('') + '</div>' + selectField('Об’єкт', 'project', projectChoices(r), r?.project) + field('Виконавець', 'executor', 'text', r?.executor || '', 'required maxlength="100" placeholder="ПІБ або назва бригади"') + (r?.note ? '<div class="foreman-return"><b>' + esc(workFlagSummary(r) || 'Коментар ВТВ') + '</b><p>' + esc(r.note) +
     '</p></div>' : '') + workPhotos(r, true) + workEditor(r) + '<details class="optional-details"' + (r ? ' open' : '') + '><summary>Додаткова інформація (необов’язково)</summary>' + field('Необхідна дата оплати', 'due', 'date', r?.due || today(), 'required') + textField('Додатковий коментар', 'description', r?.description || '') + filesField() + '</details>', r ? r.stage === 'returned' ? 'Подати повторно' : 'Зберегти зміни' : 'Подати заявку'), true);
   bindWorks();
   attachForm(async f => {
@@ -62,7 +62,7 @@ function requestForm(r) {
       removePhotos: f.getAll('removePhoto'),
       description: f.get('description'),
       due: f.get('due')
-    }), f, 'Заявку передано на погодження ПТО.', true);
+    }), f, 'Заявку передано на погодження ВТВ.', true);
   });
 }
 
@@ -77,7 +77,7 @@ function detail(r) {
   if (hasRole('pto') && r.stage === 'new') actions.push(['approve', 'Погодити', 'primary'], ['return', 'На доопрацювання', 'danger']);
   if (hasRole('accountant') && r.stage === 'approved' && due(r) > 0) actions.push(['pay', 'Зафіксувати оплату', 'primary']);
   if (hasRole('accountant') && refundable(r) > 0) actions.push(['refund', 'Повернення залишку', '']);
-  if (hasRole('accountant') && isReceipt(r) && r.stage === 'approved' && !r.posting) actions.push(['post1c', 'Проведено в 1С', 'primary']);
+  if (hasRole('accountant') && isReceipt(r) && r.stage === 'approved' && !r.posting) actions.push(['post1c', 'Проведено в обліковій програмі', 'primary']);
   const buttons = actions.length ? '<div class="compact-detail-actions">' +
     actions.map(x => '<button class="btn ' + x[2] + '" data-act="' + x[0] + '" data-id="' + r.id + '"' + (x[0] === 'post1c' ? ' data-report="receipt"' : '') +
     '>' +
@@ -94,7 +94,7 @@ function detail(r) {
     rejected: 'На доопрацюванні',
     pending: 'На перевірці',
     moved: 'Перенесено'
-  }[p.state] + '</span>' + (p.state === 'accepted' ? '<span class="posting-status ' + (p.posting ? 'posted' : 'waiting') + '">' + (p.posting ? '1С: проведено' : '1С: очікує') +
+  }[p.state] + '</span>' + (p.state === 'accepted' ? '<span class="posting-status ' + (p.posting ? 'posted' : 'waiting') + '">' + (p.posting ? 'Облік: проведено' : 'Облік: очікує') +
     '</span>' : '') + '</div><p>' + esc(p.note || '—') + '</p><p class="muted">Подано ' + dateFmt(p.date) + (p.review ? ' · Рішення ' + dateFmt(p.review) : '') + '</p>' + (p.files.length ? '<p class="muted">Документи: ' + (documentLinks(p.attachments) || p.files.map(esc).join(', ')) + '</p>' : '') + (p.comment ? '<p>' + esc(p.comment) + '</p>' : '') + (hasRole('pto') && p.state === 'pending' ? '<div class="action-list"><button class="btn primary mini" data-act="acceptReport" data-id="' + r.id +
     '" data-report="' +
     p.id +
@@ -103,7 +103,7 @@ function detail(r) {
     '" data-report="' +
     p.id +
     '">Доопрацювання</button></div>' : '') + (hasRole('accountant') && !isReceipt(r) && p.state === 'accepted' && !p.posting ? '<button class="btn primary mini" data-act="post1c" data-id="' + r.id + '" data-report="' + esc(p.id) +
-    '">Проведено в 1С</button>' : '') + (hasRole('pto') && !isReceipt(r) && p.state !== 'moved' ? '<div class="action-list"><button class="btn mini" data-act="editReport" data-id="' + r.id +
+    '">Проведено в обліковій програмі</button>' : '') + (hasRole('pto') && !isReceipt(r) && p.state !== 'moved' ? '<div class="action-list"><button class="btn mini" data-act="editReport" data-id="' + r.id +
     '" data-report="' +
     esc(p.id) +
     '">Редагувати розписку</button>' + (['accepted', 'pending'].includes(p.state) ? '<button class="btn mini primary" data-act="transferReport" data-id="' + r.id + '" data-report="' +
@@ -168,9 +168,9 @@ function cancelRequestForm(r) {
   if (!hasRole('pto') && !canForemanEdit(r)) return;
   const warning = r.stage === 'approved' ? '<div class="notice"><b>Заявку вже погоджено.</b> Видачі: ' + money(paid(r)) + '. Звіти: ' +
     money(reported(r)) +
-    '. Заявка зникне з робочих підсумків. Видалення не скасовує платежів чи проведень у 1С.</div>' : '';
+    '. Заявка зникне з робочих підсумків. Видалення не скасовує платежів чи проведень в обліковій програмі.</div>' : '';
   openModal('Видалити заявку №' + esc(requestNo(r)), form('<div class="notice"><b>' + esc(r.project) + '</b><p>' + esc(workSummary(r)) + ' · ' + money(r.amount) +
-    '</p></div><p>Заявка зникне з робочого реєстру та черги ПТО. Відновити її можна протягом 7 діб. Історія операцій збережеться.</p>' +
+    '</p></div><p>Заявка зникне з робочого реєстру та черги ВТВ. Відновити її можна протягом 7 діб. Історія операцій збережеться.</p>' +
     warning + '<label><input type="checkbox" name="confirmDelete" required> Підтверджую видалення заявки №' + esc(requestNo(r)) + '</label>', 'Перемістити до кошика'));
   const submit = $('#actionForm button[type="submit"]');
   if (submit) submit.classList.add('danger');

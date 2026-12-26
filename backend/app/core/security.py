@@ -40,7 +40,7 @@ def _cipher() -> Fernet:
 
 
 def check_two_factor_key() -> None:
-    """Зупиняє запуск, якщо ключа немає: інакше бухгалтерія та ПТО не змогли б увійти."""
+    """Зупиняє запуск, якщо ключа немає: інакше бухгалтерія та ВТВ не змогли б увійти."""
     if settings.TWO_FACTOR_REQUIRED or settings.TWO_FACTOR_KEY:
         _cipher()
 
