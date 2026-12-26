@@ -11,11 +11,11 @@ from aiogram.exceptions import TelegramAPIError, TelegramNetworkError, TelegramU
 from aiogram.types import MenuButtonDefault, MenuButtonWebApp, WebAppInfo
 from aiogram.utils.token import TokenValidationError
 
-from backend.app.core.config import settings
-from backend.app.core.database import Database
-from backend.app.core.factories import Services, build_services
-from backend.app.core.logging import configure_logging, log
-from backend.app.training.service import resolve_tester
+from app.core.config import settings
+from app.core.database import Database
+from app.core.factories import Services, build_services
+from app.core.logging import configure_logging, log
+from app.training.service import resolve_tester
 from telegram_bot.handlers import access, menu
 from telegram_bot.middlewares import ListedManagerMiddleware
 from telegram_bot.texts import COMMANDS, MENU_BUTTON

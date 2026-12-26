@@ -29,7 +29,7 @@ def mini():
  except http.HTTPError as ex:assert ex.code==401
  else:raise AssertionError('forged signature')
  assert http.urlopen(base+'/webapp/').read()==http.urlopen(base+'/').read()
- assert http.urlopen(base+'/webapp/app.js').read()==http.urlopen(base+'/app.js').read()
+ assert http.urlopen(base+'/webapp/src/main.js').read()==http.urlopen(base+'/src/main.js').read()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
 def call(path,body=None,t='',role=''):
  req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role,'Content-Type':'application/json'})
