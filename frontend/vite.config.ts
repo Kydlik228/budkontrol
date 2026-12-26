@@ -8,6 +8,6 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Запити до API йдуть на бекенд, тому CORS не потрібен.
-    proxy: { '/api': 'http://localhost:8000' },
+    proxy: { '/api': process.env.BACKEND_URL ?? 'http://localhost:8000' },
   },
 })
