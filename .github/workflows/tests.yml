@@ -1,0 +1,89 @@
+# Перевіряє кожен pull request і кожне злиття в dev.
+name: Тести
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+# Новий коміт у тій самій гілці скасовує попередню перевірку.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Бекенд і бот
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12" # як у Dockerfile
+      - name: Встановити залежності
+        run: |
+          pip install "poetry==2.2.1"
+          poetry -P backend check --lock
+          poetry -P backend install --no-interaction
+      - name: Пошук помилок у коді
+        run: poetry -P backend run ruff check --select E9,F backend telegram_bot tests run_all.py
+      - name: Тести
+        run: poetry -P backend run python -m tests
+
+  frontend:
+    name: Сайт
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # як у Dockerfile
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Зібрати образ
+        run: docker build -t budkontrol .
+      - name: Запустити на порожній базі й відкрити сайт
+        run: |
+          docker run -d --name budkontrol --network host \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres \
+            -e TWO_FACTOR_REQUIRED=false budkontrol
+          curl -sSf --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/api/health
+          curl -sSf http://localhost:8080/ | grep -q '<div id="root">'
+      - name: Журнал сервера
+        if: failure()
+        run: docker logs budkontrol
