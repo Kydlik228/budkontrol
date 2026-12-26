@@ -22,26 +22,3 @@ def fmt_qty(val: float | None) -> str:
     if "." in s:
         s = s.rstrip("0").rstrip(".")
     return s.replace(".", ",")
-
-
-def split_message(text: str, limit: int = 3900) -> list[str]:
-    if len(text) <= limit:
-        return [text]
-    parts: list[str] = []
-    cur = ""
-    for line in text.split("\n"):
-        while len(line) > limit:
-            if cur:
-                parts.append(cur)
-                cur = ""
-            parts.append(line[:limit])
-            line = line[limit:]
-        candidate = f"{cur}\n{line}" if cur else line
-        if len(candidate) > limit:
-            parts.append(cur)
-            cur = line
-        else:
-            cur = candidate
-    if cur:
-        parts.append(cur)
-    return parts

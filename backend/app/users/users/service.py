@@ -12,7 +12,6 @@ from app.meta.repository import MetaRepository
 from app.notifications.service import NotificationService
 from app.users.credentials.service import CredentialsService
 from app.users.two_factor.service import TwoFactorService
-from app.users.user_states.repository import UserStateRepository
 from app.users.users.repository import UserRepository
 from app.users.users.schemas import MemberOut, StaffCreateIn, StaffOut, StaffPasswordOut
 from app.users.users.utils import clean_staff_name
@@ -21,13 +20,12 @@ ASSIGNABLE_ROLES = ("foreman", "engineerS", "engineerO", "pto", "manager", "acco
 
 
 class UserService:
-    def __init__(self, db: Database, repo: UserRepository, state_repo: UserStateRepository,
-                 access_repo: WebAccessRepository, meta_repo: MetaRepository,
+    def __init__(self, db: Database, repo: UserRepository, access_repo: WebAccessRepository,
+                 meta_repo: MetaRepository,
                  notifications: NotificationService, credentials: CredentialsService,
                  two_factor: TwoFactorService) -> None:
         self.db = db
         self.repo = repo
-        self.state_repo = state_repo
         self.access_repo = access_repo
         self.meta_repo = meta_repo
         self.notifications = notifications
@@ -134,7 +132,6 @@ class UserService:
                 self.meta_repo.put(f"admin_home:{uid}", False)
             else:
                 self.access_repo.delete_for_user(uid)
-            self.state_repo.clear(uid)
             self.notifications.enqueue(uid, role, "Ваш доступ оновлено · " + ROLE_LABELS[role])
 
     def create_staff(self, actor: dict[str, Any], data: StaffCreateIn) -> StaffPasswordOut:

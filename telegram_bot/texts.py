@@ -1,8 +1,10 @@
+from aiogram.types import BotCommand
+
 MENU_BUTTON = "БудКонтроль"
 COMMANDS = [
-    {"command": "start", "description": "Головне меню"},
-    {"command": "app", "description": "Відкрити БудКонтроль"},
-    {"command": "id", "description": "Мій Telegram ID"},
+    BotCommand(command="start", description="Головне меню"),
+    BotCommand(command="app", description="Відкрити БудКонтроль"),
+    BotCommand(command="id", description="Мій Telegram ID"),
 ]
 
 HOME = (

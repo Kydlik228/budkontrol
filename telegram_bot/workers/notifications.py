@@ -1,48 +1,53 @@
 from __future__ import annotations
 
-import threading
+import asyncio
 from typing import Any
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
 
 from app.core.factories import Services
 from app.core.logging import log
 from telegram_bot import keyboards
-from telegram_bot.client import TelegramClient, TelegramError
-from telegram_bot.sender import is_silent_time
+from telegram_bot.quiet_hours import is_quiet_time
+
+CHECK_SECONDS = 3
+RETRY_SECONDS = 10
 
 
 class NotificationsWorker:
     """Доставляє повідомлення з черги, яку наповнює бекенд."""
 
-    def __init__(self, client: TelegramClient, services: Services, stop_event: threading.Event) -> None:
-        self.client = client
+    def __init__(self, bot: Bot, services: Services) -> None:
+        self.bot = bot
         self.queue = services.notifications
-        self.stop_event = stop_event
 
-    def run(self) -> None:
-        while not self.stop_event.wait(3):
+    async def run(self) -> None:
+        while True:
+            delay = CHECK_SECONDS
             try:
-                self.deliver_pending()
+                await self.deliver_pending()
+            except TelegramRetryAfter as exc:
+                delay = exc.retry_after
+                log.warning("Забагато запитів до Telegram, пауза %s с", delay)
             except Exception as exc:
+                delay = RETRY_SECONDS
                 log.warning("Сповіщення не доставлено, спробую ще раз: %s", exc)
-                self.stop_event.wait(10)
+            await asyncio.sleep(delay)
 
-    def deliver_pending(self) -> None:
+    async def deliver_pending(self) -> None:
         """Повідомлення зникає з черги лише після доставки."""
-        for key, notice in self.queue.get_pending():
-            if self.queue.is_relevant(notice):
-                self._send(notice)
-            self.queue.remove(key)
+        for key, notice in await asyncio.to_thread(self.queue.get_pending):
+            if await asyncio.to_thread(self.queue.is_relevant, notice):
+                await self._send(notice)
+            await asyncio.to_thread(self.queue.remove, key)
 
-    def _send(self, notice: dict[str, Any]) -> None:
-        payload = {
-            "chat_id": notice["uid"],
-            "text": notice["text"],
-            "disable_notification": is_silent_time(),
-            "reply_markup": keyboards.open_app(),
-        }
+    async def _send(self, notice: dict[str, Any]) -> None:
         try:
-            self.client.call("sendMessage", payload, timeout=10)
-        except TelegramError as exc:
-            # 400 і 403: чату немає або бота заблоковано, повторювати немає сенсу.
-            if exc.code not in (400, 403):
-                raise
+            await self.bot.send_message(
+                notice["uid"], notice["text"], parse_mode=None,
+                reply_markup=keyboards.open_app(), disable_notification=is_quiet_time(),
+            )
+        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            # Чату немає або бота заблоковано: повторювати немає сенсу.
+            log.warning("Сповіщення для %s пропущено: %s", notice["uid"], exc)

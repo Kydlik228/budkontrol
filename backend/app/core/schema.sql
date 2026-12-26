@@ -106,14 +106,6 @@ CREATE TABLE IF NOT EXISTS history (
     action TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS user_states (
-    tg_id INTEGER PRIMARY KEY,
-    flow TEXT NOT NULL,
-    step TEXT NOT NULL,
-    data_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-
 CREATE INDEX IF NOT EXISTS idx_req_stage ON requests(stage);
 CREATE INDEX IF NOT EXISTS idx_req_person ON requests(person_tg_id);
 CREATE INDEX IF NOT EXISTS idx_rep_req ON reports(request_id, state);
