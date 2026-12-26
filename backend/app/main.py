@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import Response
 
 from app.auth.permissions import is_temporary_admin
 from app.auth.routes import router as auth_router
@@ -103,14 +103,8 @@ app.include_router(attachments_router)
 app.include_router(backups_router)
 
 
-@app.get("/webapp", include_in_schema=False)
-def redirect_to_mini_app() -> RedirectResponse:
-    return RedirectResponse("/webapp/")
-
-
 # Фронтенд підключається останнім, щоб не перекрити адреси API.
-app.mount("/webapp", FrontendFiles(directory=settings.SITE_DIR, html=True), name="mini-app")
-app.mount("/", FrontendFiles(directory=settings.SITE_DIR, html=True), name="frontend")
+app.mount("/", FrontendFiles(directory=settings.SITE_DIR, html=True, check_dir=False), name="frontend")
 
 
 def main() -> None:

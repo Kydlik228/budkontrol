@@ -12,6 +12,12 @@ if not exist "backend\.env" (
 )
 
 poetry -P backend install
+
+pushd frontend
+call npm install
+call npm run build
+popd
+
 poetry -P backend run python run_all.py
 
 echo.
