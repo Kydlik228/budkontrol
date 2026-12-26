@@ -139,7 +139,7 @@ def edit_request(op: Operation) -> None:
     amount = f"{format_money(before['amount'])} → {format_money(r['amount'])}"
     add_history(r, op.actor, f"Редагування заявки: {reason} · Сума {amount} · Об’єкт {project}")
     if r["stage"] == "approved":
-        number = (r.get("legacy") or {}).get("sourceNumber") or ""
+        number = request_number(r, op.row.id)
         approved = f"{format_money(before['approved'])} → {format_money(r['approved'])}"
         add_correction(
             r, op.actor, "Редагування заявки", reason,

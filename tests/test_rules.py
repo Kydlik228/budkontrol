@@ -189,6 +189,7 @@ class MoneyFlowTests(RulesTestCase):
         self.run_action(PTO, row, "ptoEdit", **self.work_fields(price=60, reason="ціна", approved=180, person="Інший"))
         self.assertEqual((row.owner, row.record["engineer"], row.record["approved"]), (2, "Олег", 180))
         correction = row.record["corrections"][0]
+        self.assertIn(f"№{row.id} · ", correction["detail"])
         self.assertIn("Виконроб → Інший", correction["detail"])
         self.run_action(ACCOUNTANT, row, "correct1c", correctionId=correction["id"])
         self.fails(409, "вже проведено", ACCOUNTANT, row, "correct1c", correctionId=correction["id"])
