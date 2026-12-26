@@ -24,12 +24,12 @@ const WORK_LIMIT = 15;
 const isReceipt = r => r?.kind === 'receipt';
 const RECEIPT_TYPES = Object.freeze({
   materials: 'Відшкодування матеріалів',
-  car: 'Відшкодування заправки авто',
+  car: 'Відшкодування заправлення авто',
   generator: 'Відшкодування витрат на генератор'
 });
 const receiptLabel = r => Object.hasOwn(RECEIPT_TYPES, r?.receiptType) ? RECEIPT_TYPES[r.receiptType] : 'Відшкодування чеків';
 const postingEntries = r => isReceipt(r) ? r.stage === 'approved' ? [r] : [] : r.reports.filter(x => x.state === 'accepted');
-// An approved receipt claim itself is the report. One entry, independent of payment and 1C confirmation.
+// An approved receipt claim itself is the report. One entry, independent of payment and of the accounting confirmation.
 const reportEntries = r => isReceipt(r) ? r.stage === 'approved' ? [{
   id: 'receipt',
   amount: r.approved,
@@ -53,7 +53,7 @@ function postingBadge(r) {
   const a = postingEntries(r);
   if (!a.length) return '';
   const n = a.filter(x => x.posting).length;
-  return '<span class="posting-status ' + (n === a.length ? 'posted' : 'waiting') + '">' + (n === a.length ? '1С: проведено' : n ? '1С: ' + n + '/' + a.length : '1С: очікує') +
+  return '<span class="posting-status ' + (n === a.length ? 'posted' : 'waiting') + '">' + (n === a.length ? 'Облік: проведено' : n ? 'Облік: ' + n + '/' + a.length : 'Облік: очікує') +
     '</span>';
 }
 const engineerOf = r => r.engineer && ENGINEERS.includes(r.engineer) ? r.engineer : uiState.directory.find(x => x.name === r.person)?.engineer || 'Не призначено';
@@ -120,7 +120,7 @@ const statuses = {
   report: 'Звіт на перевірці',
   balance: 'Залишок під звітом',
   closed: 'Закрито',
-  oneC: 'Оплачено · очікує 1С'
+  oneC: 'Оплачено · очікує проведення'
 };
 const badge = r => (uiState.training ? '<span class="test-tag">ТЕСТ</span> ' : '') + '<span class="badge ' + status(r) + '">' +
   statuses[status(r)] +

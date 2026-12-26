@@ -3,16 +3,18 @@ import { uiState } from './state.js';
 import { $ } from './format.js';
 import { fullPayments, saveInlinePayment } from './payments.js';
 import { icons } from './navigation.js';
-import { go, render } from './render.js';
+import { go, notify, render } from './render.js';
 import { available, hasRole, scoped } from './model.js';
 import { actForm, correct1cForm, ptoEditForm, reportEditForm, transferForm } from './review.js';
 import { restoreRequest } from './trash.js';
 import { cancelRequestForm, detail, requestForm } from './requests.js';
-import { staffForm } from './staff.js';
+import { staffCreateForm, staffForm, staffLoginForm } from './staff.js';
 import { clearReceiptPreviews, receiptForm, receiptPreviewUrls } from './receipts.js';
 import { confirmPosting, postingDetail } from './posting.js';
 import { downloadBackupExcel, downloadBackupJson, exportCSV, exportLedger, fileDownload } from './exports.js';
-import { api, clearSession, fillBrowserLogin, inMini, openAdminChat, poll, refresh, startMini } from './session.js';
+import { api, clearSession, inMini, openAdminChat, poll, startMini } from './session.js';
+import { loginByPassword } from './login.js';
+import { securityDialog } from './security.js';
 import { documentBlob } from './api.js';
 import { enablePhotoZoom } from './photos.js';
 import { announceEdit, endEdit } from './presence.js';
@@ -93,7 +95,9 @@ document.addEventListener('click', e => {
   }
   const a = b.dataset.act,
     r = scoped().find(r => r.id === Number(b.dataset.id));
-  if (a === 'staff') staffForm(uiState.staff.find(p => p.id === Number(b.dataset.id)));
+  if (a === 'staffNew') staffCreateForm();
+  else if (a === 'staffLogin') staffLoginForm(uiState.staff.find(p => p.id === Number(b.dataset.id)));
+  else if (a === 'staff') staffForm(uiState.staff.find(p => p.id === Number(b.dataset.id)));
   else if (a === 'close') $('#dialog').close();
   else if (a === 'new' || a === 'newWorks') requestForm();
   else if (a === 'newReceipt') receiptForm(null, b.dataset.receiptType);
@@ -125,17 +129,13 @@ document.addEventListener('click', openAdminChat);
 $('#login').onsubmit = async e => {
   e.preventDefault();
   try {
-    uiState.token = (await api('/api/login', {
-      code: $('#code').value.trim()
-    })).token;
-    for (const k of ['bkRole', 'bkPreviousTest', 'miniStamp']) sessionStorage.removeItem(k);
-    sessionStorage.setItem('bkSession', uiState.token);
-    $('#code').value = '';
-    await refresh(true);
+    $('#error').textContent = '';
+    await loginByPassword($('#loginName').value, $('#loginPassword').value);
   } catch (e) {
     $('#error').textContent = e.message;
   }
 };
+$('#security').onclick = () => securityDialog().catch(e => notify(e.message));
 $('#logout').onclick = async () => {
   try {
     await api('/api/logout', {});
@@ -151,7 +151,7 @@ if (inMini) startMini().catch(e => {
   $('#login').hidden = false;
   $('#error').textContent = e.message;
 });
-else if (!fillBrowserLogin()) poll();
+else poll();
 setInterval(poll, 10000);
 document.addEventListener('visibilitychange', poll);
 document.addEventListener('click', async e => {

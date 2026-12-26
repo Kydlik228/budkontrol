@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class LayoutTests(unittest.TestCase):
     def test_backend_does_not_import_telegram_bot(self):
-        for path in (ROOT / "backend").glob("*.py"):
+        for path in (ROOT / "backend" / "app").rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if isinstance(node, ast.Import):
                     names = [name.name for name in node.names]

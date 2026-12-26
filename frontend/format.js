@@ -12,12 +12,12 @@ const $ = s => document.querySelector(s),
   round = n => Math.round(n * 100) / 100;
 const roles = {
     administrator: 'Адміністратор',
-    manager: 'Керуючий (ГІП)',
-    engineerS: 'ГІП · Саша',
-    engineerO: 'ГІП · Олег',
-    pto: 'ПТО',
+    manager: 'Керівник (ГІП)',
+    engineerS: 'Гол. інженер · Саша',
+    engineerO: 'Гол. інженер · Олег',
+    pto: 'ВТВ',
     accountant: 'Бухгалтер',
-    foreman: 'Прораб'
+    foreman: 'Виконроб'
   },
   people = {};
 const today = () => new Date().toLocaleDateString('sv-SE', {
