@@ -1,10 +1,16 @@
 """Бот без справжнього Telegram: відповіді, запит на доступ, сповіщення; резервні копії сервера."""
-import json
 import os
 import tempfile
 import time
 import unittest
 from datetime import datetime, timezone
+
+from aiogram import Bot
+from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramServerError
+from aiogram.methods import GetChat, SendMessage
+from aiogram.types import Chat, ReplyKeyboardRemove
 
 tmp = tempfile.TemporaryDirectory()
 os.environ.update(
@@ -18,134 +24,155 @@ from app.backups import scheduler  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.database import Database  # noqa: E402
 from app.core.factories import build_services  # noqa: E402
-from telegram_bot.bot import Bot  # noqa: E402
-from telegram_bot.client import TelegramError  # noqa: E402
-from telegram_bot.sender import is_silent_time  # noqa: E402
+from telegram_bot import keyboards  # noqa: E402
+from telegram_bot.main import create_dispatcher  # noqa: E402
+from telegram_bot.quiet_hours import is_quiet_time  # noqa: E402
+from telegram_bot.workers.contacts import ContactsWorker  # noqa: E402
+from telegram_bot.workers.notifications import NotificationsWorker  # noqa: E402
 
 
-class FakeTelegram:
+class FakeSession(BaseSession):
+    """Записує запити замість надсилання до Telegram."""
+
     def __init__(self):
+        super().__init__()
         self.calls = []
         self.errors = {}
 
-    def call(self, method, payload=None, timeout=0):
-        error = self.errors.get(method)
-        if error:
-            raise error
-        self.calls.append((method, payload))
-        if method == "getChat":
-            return {"id": payload["chat_id"], "type": "private", "username": "admin_name"}
-        return {}
+    async def make_request(self, bot, method, timeout=None):
+        for uid in (getattr(method, "chat_id", None), None):
+            error = self.errors.get((type(method), uid))
+            if error:
+                raise error(method=method, message="test")
+        self.calls.append(method)
+        if isinstance(method, GetChat):
+            return Chat(id=method.chat_id, type="private", username="admin_name")
+        return True
+
+    async def close(self):
+        pass
+
+    async def stream_content(self, *args, **kwargs):
+        yield b""
 
     def messages(self, uid=None):
-        return [p for m, p in self.calls if m == "sendMessage" and uid in (None, p["chat_id"])]
+        return [m for m in self.calls if isinstance(m, SendMessage) and uid in (None, m.chat_id)]
 
 
-class BotTests(unittest.TestCase):
+class BotTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
         cls.services = build_services(Database(settings.DB_PATH))
+        cls.dispatcher = create_dispatcher(cls.services)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.services.db.close()
 
     def setUp(self):
+        settings.APP_URL = "https://example.test/webapp/"
         self.services.db.conn.execute("DELETE FROM users")
         self.services.db.conn.execute("DELETE FROM meta WHERE key LIKE 'notice:%' OR key LIKE 'contact:%'")
         self.services.user_repo.upsert(1, "", "Адмін", "pto")
         self.services.user_repo.upsert(3, "", "Виконроб", "foreman", "Саша")
-        self.telegram = FakeTelegram()
-        self.bot = Bot(self.telegram, self.services)
-        self.notifications, self.contacts = self.bot.workers
+        self.telegram = FakeSession()
+        self.bot = Bot("42:TEST", session=self.telegram, default=DefaultBotProperties(parse_mode="HTML"))
 
-    def write(self, uid, text, chat="private", name="Іван"):
-        person = {"id": uid, "first_name": name}
-        self.bot.router.process({"message": {"from": person, "chat": {"id": uid, "type": chat}, "text": text}})
+    def message(self, uid, text, chat="private", name="Іван"):
+        return {
+            "message_id": 1, "date": 0, "text": text, "chat": {"id": uid if chat == "private" else -uid, "type": chat},
+            "from": {"id": uid, "is_bot": False, "first_name": name},
+        }
 
-    def press(self, uid, data, name="Іван"):
-        self.bot.router.process({"callback_query": {
-            "id": "1", "from": {"id": uid, "first_name": name}, "data": data,
-            "message": {"chat": {"id": uid, "type": "private"}},
+    async def write(self, uid, text, chat="private"):
+        update = {"update_id": 1, "message": self.message(uid, text, chat)}
+        await self.dispatcher.feed_raw_update(self.bot, update)
+
+    async def press(self, uid, data, name="Іван", chat="private"):
+        await self.dispatcher.feed_raw_update(self.bot, {"update_id": 1, "callback_query": {
+            "id": "1", "chat_instance": "1", "data": data, "message": self.message(uid, "", chat),
+            "from": {"id": uid, "is_bot": False, "first_name": name},
         }})
 
-    def test_home_shows_role_and_app_button(self):
+    async def test_home_shows_role_and_app_button(self):
         for uid, title in ((1, "Адміністратор"), (2, "Адміністратор"), (3, "Виконроб"), (900, "Немає доступу")):
-            self.write(uid, "/start")
+            await self.write(uid, "/start")
             message = self.telegram.messages(uid)[-1]
-            self.assertIn(title, message["text"])
-            self.assertIn("https://example.test/webapp/", json.dumps(message["reply_markup"]))
-            self.assertEqual("apply" in json.dumps(message["reply_markup"]), uid == 900)
+            self.assertIn(title, message.text)
+            markup = message.reply_markup.model_dump_json()
+            self.assertIn("https://example.test/webapp/", markup)
+            self.assertEqual("apply" in markup, uid == 900)
 
-    def test_id_and_group_chat(self):
-        self.write(3, "/id")
-        self.assertIn("<code>3</code>", self.telegram.messages(3)[0]["text"])
-        self.write(3, "/start", chat="group")
-        self.assertEqual(len(self.telegram.messages()), 1)
+    async def test_works_without_app_address(self):
+        settings.APP_URL = ""
+        await self.write(3, "/app")
+        await self.press(3, "profile")
+        self.assertEqual(len(self.telegram.messages(3)), 2)
+        self.assertNotIn('"url":"', self.telegram.messages(3)[0].reply_markup.model_dump_json())
+        self.assertIsNone(keyboards.open_app())
 
-    def test_staff_commands_only_point_to_site(self):
+    async def test_id_and_group_chat(self):
+        await self.write(3, "/id")
+        self.assertIn("<code>3</code>", self.telegram.messages(3)[0].text)
+        await self.write(3, "/start", chat="group")
+        await self.press(900, "apply", chat="group")
+        self.assertEqual(len(self.telegram.calls), 1)
+        self.assertIsNone(self.services.user_repo.get(900))
+
+    async def test_staff_commands_only_point_to_site(self):
         for text in ("/user add 900 Хтось", "/user delete 3", "/admin res", "👥 Працівники та ролі"):
-            self.write(1, text)
+            await self.write(1, text)
             message = self.telegram.messages(1)[-1]
-            self.assertIn("на сайті", message["text"])
-            self.assertEqual(message["reply_markup"], {"remove_keyboard": True})
-        self.press(1, "role:3:blocked")
+            self.assertIn("на сайті", message.text)
+            self.assertIsInstance(message.reply_markup, ReplyKeyboardRemove)
+        await self.press(1, "role:3:blocked")
         self.assertIsNone(self.services.user_repo.get(900))
         self.assertEqual(self.services.user_repo.get(3)["role"], "foreman")
 
-    def test_access_request_reaches_admins_once(self):
-        self.press(900, "apply", name="<Олена>")
+    async def test_access_request_reaches_admins_once(self):
+        # Адміністратор 1 заблокував бота, другий усе одно отримує запит.
+        self.telegram.errors[SendMessage, 1] = TelegramForbiddenError
+        await self.press(900, "apply", name="<Олена>")
         self.assertEqual(self.services.user_repo.get(900)["role"], "pending")
-        for admin in (1, 2):
-            self.assertIn("&lt;Олена&gt;", self.telegram.messages(admin)[0]["text"])
-        self.press(900, "apply")
-        self.assertIn("уже існує", self.telegram.messages(900)[-1]["text"])
-        self.assertEqual(len(self.telegram.messages(1)), 1)
-        self.press(901, "apply", name="🙂")
+        self.assertIn("&lt;Олена&gt;", self.telegram.messages(2)[0].text)
+        await self.press(900, "apply")
+        self.assertIn("уже існує", self.telegram.messages(900)[-1].text)
+        self.assertEqual(len(self.telegram.messages(2)), 1)
+        await self.press(901, "apply", name="🙂")
         self.assertEqual(self.services.user_repo.get(901)["full_name"], "Без імені 901")
 
-    def test_listed_manager_gets_profile(self):
-        self.write(50, "/start")
+    async def test_listed_manager_gets_profile(self):
+        await self.write(50, "/start")
         self.assertEqual(self.services.user_repo.get(50)["role"], "manager")
 
-    def test_notifications(self):
-        self.services.notifications.enqueue(3, "foreman", "Актуальне")
-        self.services.notifications.enqueue(3, "pto", "Для іншої ролі")
-        self.telegram.errors["sendMessage"] = TelegramError(500, "down")
-        with self.assertRaises(TelegramError):
-            self.notifications.deliver_pending()
-        self.assertEqual(len(self.services.notifications.get_pending()), 2)
+    async def test_notifications(self):
+        worker = NotificationsWorker(self.bot, self.services)
+        queue = self.services.notifications
+        queue.enqueue(3, "foreman", "Актуальне <1>")
+        queue.enqueue(3, "pto", "Для іншої ролі")
+        self.telegram.errors[SendMessage, None] = TelegramServerError
+        with self.assertRaises(TelegramServerError):
+            await worker.deliver_pending()
+        self.assertEqual(len(queue.get_pending()), 2)
         self.telegram.errors.clear()
-        self.notifications.deliver_pending()
-        self.assertEqual([m["text"] for m in self.telegram.messages()], ["Актуальне"])
-        self.assertEqual(self.services.notifications.get_pending(), [])
+        await worker.deliver_pending()
+        self.assertEqual([(m.text, m.parse_mode) for m in self.telegram.messages()], [("Актуальне <1>", None)])
+        self.assertEqual(queue.get_pending(), [])
 
-        self.services.notifications.enqueue(3, "foreman", "Бота заблоковано")
-        self.telegram.errors["sendMessage"] = TelegramError(403, "blocked")
-        self.notifications.deliver_pending()
-        self.assertEqual(self.services.notifications.get_pending(), [])
+        queue.enqueue(3, "foreman", "Бота заблоковано")
+        self.telegram.errors[SendMessage, None] = TelegramForbiddenError
+        await worker.deliver_pending()
+        self.assertEqual(queue.get_pending(), [])
 
-    def test_contacts(self):
-        self.contacts.update()
-        self.assertEqual(self.services.meta.get("contact:1")["username"], "admin_name")
+    async def test_contacts(self):
+        self.telegram.errors[GetChat, 1] = TelegramBadRequest
+        await ContactsWorker(self.bot, self.services).update()
+        self.assertIsNone(self.services.meta.get("contact:1"))
+        self.assertEqual(self.services.meta.get("contact:2")["username"], "admin_name")
 
-    def test_poll_survives_errors_and_moves_offset(self):
-        offsets = []
-        answers = [OSError("offline"), [{"update_id": 7, "message": {"from": {"id": 3}}}]]
-
-        def call(method, payload=None, timeout=0):
-            offsets.append(payload["offset"])
-            if not answers:
-                self.bot.stop()
-                return []
-            answer = answers.pop(0)
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-
-        self.telegram.call = call
-        self.bot._poll()
-        self.assertEqual(offsets, [0, 0, 8])
-
-    def test_silent_time(self):
-        self.assertFalse(is_silent_time(datetime(2026, 1, 15, 10, tzinfo=timezone.utc)))
-        self.assertTrue(is_silent_time(datetime(2026, 1, 15, 20, tzinfo=timezone.utc)))
+    def test_quiet_time(self):
+        self.assertFalse(is_quiet_time(datetime(2026, 1, 15, 10, tzinfo=timezone.utc)))
+        self.assertTrue(is_quiet_time(datetime(2026, 1, 15, 20, tzinfo=timezone.utc)))
 
     def test_protected_admin_profile_created_once(self):
         self.services.db.conn.execute("DELETE FROM users")
