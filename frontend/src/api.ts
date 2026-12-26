@@ -49,7 +49,8 @@ async function send(method: string, path: string, body?: unknown, keepalive = fa
   // Коли бекенд вимкнено, замість JSON приходить порожня відповідь.
   const data = await response.json().catch(() => null)
   // Сеанс закінчився: AuthProvider поверне на сторінку входу.
-  if (response.status === 401 && token) window.dispatchEvent(new Event('auth:logout'))
+  // Токен могли оновити, поки йшов запит: тоді стара відповідь нічого не означає.
+  if (response.status === 401 && token && token === getToken()) window.dispatchEvent(new Event('auth:logout'))
   throw new ApiError(data?.error ?? 'Сервер недоступний', response.status)
 }
 

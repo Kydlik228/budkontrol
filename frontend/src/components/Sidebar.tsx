@@ -1,3 +1,4 @@
+import SecurityDialog from '../account/SecurityDialog'
 import { useAuth } from '../auth/AuthContext'
 import { useDialog } from '../dialog/DialogContext'
 import { useOffice } from '../office/OfficeContext'
@@ -22,6 +23,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
           {user.office_admin && (user.tester || role !== 'administrator') && (
             <button type="button" className={navButtonClass} onClick={() => switchRole('administrator')}>Перейти до адміністратора</button>
           )}
+          <button type="button" className={navButtonClass} onClick={() => dialog.open(<SecurityDialog />)}>Безпека входу</button>
           <button type="button" className={navButtonClass} onClick={() => dialog.open(<ContactsDialog />)}>
             Сповістити про проблему
           </button>

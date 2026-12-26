@@ -4,6 +4,7 @@ import TextField from '../../components/TextField'
 import { useSubmit } from '../../hooks/useSubmit'
 import type { LoginResult, TwoFactorSetup } from '../../types'
 import LoginForm from '../LoginForm'
+import SetupGuide from '../SetupGuide'
 
 interface Props {
   ticket: string
@@ -27,7 +28,9 @@ function CodeStep({ ticket, setup, onDone, onRestart }: Props) {
       onRestart={onRestart}
       {...form}
     >
-      {setup ? <SetupGuide setup={setup} /> : <p>Введіть 6 цифр із Google Authenticator або резервний код.</p>}
+      {setup
+        ? <><p>Для вашої ролі потрібен другий крок входу.</p><SetupGuide setup={setup} /></>
+        : <p>Введіть 6 цифр із Google Authenticator або резервний код.</p>}
       <TextField
         label="Код із застосунку"
         value={code}
@@ -48,27 +51,6 @@ function CodeStep({ ticket, setup, onDone, onRestart }: Props) {
         Запам’ятати цей пристрій на 30 днів
       </label>
     </LoginForm>
-  )
-}
-
-function SetupGuide({ setup }: { setup: TwoFactorSetup }) {
-  return (
-    <>
-      <p>
-        Для вашої ролі потрібен другий крок входу. Відкрийте Google Authenticator, натисніть «+» і відскануйте QR-код.
-      </p>
-      {/* SVG створює наш сервер, даних від користувачів у ньому немає. */}
-      <div
-        role="img"
-        aria-label="QR-код для Google Authenticator"
-        className="mx-auto [&_svg]:size-[220px]"
-        dangerouslySetInnerHTML={{ __html: setup.qr }}
-      />
-      <p className="text-center text-sm">
-        Або введіть ключ вручну:
-        <code className="mt-1 block text-base break-words select-all">{setup.secret.match(/.{1,4}/g)?.join(' ')}</code>
-      </p>
-    </>
   )
 }
 
