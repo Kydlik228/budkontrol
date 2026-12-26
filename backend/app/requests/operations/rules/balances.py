@@ -87,7 +87,7 @@ def add_revision(record: dict[str, Any], actor: Actor, reason: str, before: dict
 
 
 def add_correction(record: dict[str, Any], actor: Actor, kind: str, reason: str, detail: str) -> dict[str, Any]:
-    """Завдання бухгалтерії: виправити вже враховану операцію в 1С."""
+    """Завдання бухгалтерії: виправити вже враховану операцію в обліковій програмі."""
     correction: dict[str, Any] = {
         "id": str(uuid.uuid4()), "date": now_iso(), "actor": actor.name,
         "kind": kind, "reason": reason, "detail": detail, "posting": None,

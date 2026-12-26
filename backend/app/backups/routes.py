@@ -13,12 +13,12 @@ router = APIRouter(prefix="/api/backup", tags=[SERVICE])
 @router.get("/snapshot", summary="Завантажити резервну копію")
 def download_snapshot(user: CurrentUser) -> Response:
     """
-    **Хто:** адміністратор, керуючий, ПТО, бухгалтер. Нічого вводити не треба.
+    **Хто:** адміністратор, керівник, ВТВ, бухгалтер. Нічого вводити не треба.
 
     Повертає файл JSON з усіма заявками та об’єктами, натисніть **Download file**. Самих фото у файлі немає.
     """
     if user["role"] not in BACKUP_ROLES:
-        raise ForbiddenError("Потрібна роль Керівник / ПТО / Бухгалтерія")
+        raise ForbiddenError("Потрібна роль Керівник / ВТВ / Бухгалтерія")
     snapshot = get_office_services(user).backups.build_snapshot()
     return Response(
         json.dumps(snapshot, ensure_ascii=False, indent=2),

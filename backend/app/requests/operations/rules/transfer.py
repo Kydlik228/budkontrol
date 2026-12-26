@@ -31,7 +31,7 @@ def transfer_report(op: Operation) -> list[Change]:
     """Ділить розписку між заявками. Змінює вихідну заявку й усі цільові."""
     r, actor, payload = op.record, op.actor, op.payload
     if actor.role not in PTO_ROLES:
-        raise ForbiddenError("Лише ПТО переносить розписки.")
+        raise ForbiddenError("Лише ВТВ переносить розписки.")
     source = next(
         (x for x in r["reports"] if x["id"] == payload.get("reportId") and x["state"] in ("accepted", "pending")),
         None,
@@ -103,7 +103,7 @@ def _find_target(op: Operation, part: dict[str, Any]) -> Row:
     if r.get("kind") == "receipt" or r["stage"] != "approved" or (r.get("legacy") or {}).get("missingRequired"):
         raise AppError("Переносити можна лише на погоджені заявки за роботи, включно із закритими.")
     if row.owner != op.row.owner and not op.payload.get("crossForeman"):
-        raise AppError("Підтвердіть перенесення документів до заявки іншого прораба.")
+        raise AppError("Підтвердіть перенесення документів до заявки іншого виконроба.")
     return row
 
 
@@ -113,7 +113,7 @@ def _describe(source: dict[str, Any], number: str, targets: list[tuple[Row, floa
         for row, amount in targets
     )
     advice = (
-        "Виправити попереднє проведення 1С." if source.get("posting")
-        else "У 1С провести за новими заявками; не дублювати проведення."
+        "Виправити попереднє проведення в обліковій програмі." if source.get("posting")
+        else "В обліковій програмі провести за новими заявками; не дублювати проведення."
     )
     return f"Розписка {format_money(source['amount'])} із №{number} → {parts} · {advice}"

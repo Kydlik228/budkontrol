@@ -40,7 +40,7 @@ const headings = {
   issued: 'Видано',
   reported: 'Відзвітовано',
   reports: 'Погодження звітів',
-  posting: 'Звіти · 1С',
+  posting: 'Звіти · Облікова програма',
   history: 'Історія операцій',
   projects: 'Об’єкти',
   teams: 'Працівники та доступ',
@@ -67,7 +67,7 @@ function renderNav() {
     icons[v] +
     '</svg>' + (uiState.role === 'foreman' && v === 'registry' ? '' + (uiState.training ? 'Спільні тестові заявки' : 'Мої заявки') + '' : uiState.role === 'foreman' && v === 'reports' ? 'Відзвітуватися' : uiState.role === 'foreman' && v === 'dashboard' ? 'Головна' : headings[v]) + (counts[v] ? ' <span class="count">' + counts[v] + '</span>' : '') +
     '</button>').join('');
-  $('#crumb').textContent = uiState.role === 'foreman' ? 'Кабінет прораба' : headings[uiState.view];
+  $('#crumb').textContent = uiState.role === 'foreman' ? 'Кабінет виконроба' : headings[uiState.view];
   $('#avatar').textContent = roles[uiState.role][0];
   document.body.dataset.role = uiState.role;
   const person = $('#foremanAccount');

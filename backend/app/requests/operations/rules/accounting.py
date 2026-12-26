@@ -1,4 +1,4 @@
-"""Дії бухгалтерії: оплата, повернення залишку, проведення в 1С."""
+"""Дії бухгалтерії: оплата, повернення залишку, проведення в обліковій програмі."""
 from __future__ import annotations
 
 from typing import Any
@@ -50,16 +50,16 @@ def _posting_target(op: Operation) -> dict[str, Any] | None:
 def post_to_1c(op: Operation) -> None:
     target = _posting_target(op)
     if target is None:
-        raise ConflictError("Спочатку ПТО має погодити звіт або відшкодування.")
+        raise ConflictError("Спочатку ВТВ має погодити звіт або відшкодування.")
     if target.get("posting"):
-        raise ConflictError("Операцію вже проведено в 1С.")
+        raise ConflictError("Операцію вже проведено в обліковій програмі.")
     reference = op.payload.get("reference")
     if not isinstance(reference, str) or not reference.strip():
-        raise AppError("Введіть номер документа 1С або «нема».")
+        raise AppError("Введіть номер документа в обліковій програмі або «нема».")
     reference = clean_text(reference, 120)
     target["posting"] = _posting(op, reference)
     amount = target["approved"] if op.is_receipt else target["amount"]
-    add_history(op.record, op.actor, f"Підтверджено проведення в 1С: {format_money(amount)} · {reference}")
+    add_history(op.record, op.actor, f"Підтверджено проведення в обліковій програмі: {format_money(amount)} · {reference}")
 
 
 def confirm_correction(op: Operation) -> None:
@@ -70,4 +70,4 @@ def confirm_correction(op: Operation) -> None:
     if correction is None:
         raise ConflictError("Коригування вже проведено або не знайдено.")
     correction["posting"] = _posting(op, clean_text(op.payload.get("reference"), 120))
-    add_history(op.record, op.actor, "Коригування в 1С підтверджено: " + correction["detail"])
+    add_history(op.record, op.actor, "Коригування в обліковій програмі підтверджено: " + correction["detail"])

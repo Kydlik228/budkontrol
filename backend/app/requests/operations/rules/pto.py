@@ -1,4 +1,4 @@
-"""Дії ПТО: погодження, повернення, перевірка звітів, виправлення."""
+"""Дії ВТВ: погодження, повернення, перевірка звітів, виправлення."""
 from __future__ import annotations
 
 from typing import Any
@@ -52,7 +52,7 @@ def approve(op: Operation) -> None:
         add_history(
             r, op.actor,
             f"Автоматично відзвітовано {format_money(approved)} за чеками; "
-            "передано в бухгалтерію для проведення в 1С.",
+            "передано в бухгалтерію для проведення в обліковій програмі.",
         )
 
 
@@ -108,7 +108,7 @@ def edit_report(op: Operation) -> None:
     add_history(r, op.actor, f"Виправлено розписку: {change} · {reason}")
     if accepted:
         advice = (
-            "Виправити попереднє проведення 1С." if report.get("posting")
+            "Виправити попереднє проведення в обліковій програмі." if report.get("posting")
             else "Звірити перед проведенням; не дублювати."
         )
         number = request_number(r, op.row.id)
@@ -123,7 +123,7 @@ def _changed_date(value: Any, current: str | None) -> str | None:
 
 
 def edit_request(op: Operation) -> None:
-    """ПТО виправляє будь-яку заявку, також погоджену."""
+    """ВТВ виправляє будь-яку заявку, також погоджену."""
     r = op.record
     reason = clean_text(op.payload.get("reason"), 2000, required=True)
     before = {name: r[name] for name in REVISION_FIELDS if name in r}
@@ -153,7 +153,7 @@ def _edit_common_fields(op: Operation) -> None:
     r, payload = op.record, op.payload
     project = clean_text(payload.get("project"), 160, required=True)
     if project != r["project"] and all(x["name"] != project for x in op.ctx.projects):
-        raise AppError("Оберіть існуючий об’єкт.")
+        raise AppError("Оберіть наявний об’єкт.")
     r["project"] = project
     r["executor"] = clean_text(payload.get("executor"), 100)
     r["created"] = _changed_date(payload.get("created"), r.get("created"))
@@ -209,11 +209,11 @@ def _change_person(op: Operation) -> None:
     name = clean_text(person, 100, required=True)
     member = next((x for x in op.ctx.members if x.name == name), None)
     if member is None or member.engineer not in ENGINEERS:
-        raise AppError("Оберіть активного прораба з призначеною командою.")
+        raise AppError("Оберіть активного виконроба з призначеною командою.")
     r["person"], r["engineer"], op.row.owner = member.name, member.engineer, member.tg_id
-    add_history(r, op.actor, f"Змінено прораба: {previous} → {member.name}")
+    add_history(r, op.actor, f"Змінено виконроба: {previous} → {member.name}")
     if r["stage"] == "approved":
-        r["corrections"][-1]["detail"] += f" · Прораб: {previous} → {member.name}"
+        r["corrections"][-1]["detail"] += f" · Виконроб: {previous} → {member.name}"
     _complete_legacy(r)
 
 

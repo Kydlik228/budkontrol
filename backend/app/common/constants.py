@@ -6,10 +6,10 @@ BOTH_TEAMS = "Обидва"
 ENGINEER_BY_ROLE = {"engineerS": "Саша", "engineerO": "Олег"}
 
 ROLE_LABELS = {
-    "foreman": "Прораб",
-    "pto": "ПТО",
+    "foreman": "Виконроб",
+    "pto": "ВТВ",
     "accountant": "Бухгалтерія",
-    "manager": "Керуючий (ГІП)",
+    "manager": "Керівник (ГІП)",
     "engineerS": "Гол. інженер · Саша",
     "engineerO": "Гол. інженер · Олег",
     "pending": "Очікує доступу",

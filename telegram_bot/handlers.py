@@ -45,7 +45,7 @@ class CommandHandlers:
         if not u:
             raise ValueError('Профіль не знайдено. Введіть /user add ID Прізвище Ім’я.')
         label = f"<b>{esc(u['full_name'])}</b> · <code>{target}</code>\n{ROLE_LABELS.get(u['role'], '')} {esc(u['engineer'])}"
-        options = {"manager":"Керуючий (ГІП)", "engineerS":"ГІП · Саша", "engineerO":"ГІП · Олег", "pto":"ПТО", "accountant":"Бухгалтер", "foreman":"Прораб", "blocked":"Видалити доступ"}
+        options = {"manager":"Керівник (ГІП)", "engineerS":"Гол. інженер · Саша", "engineerO":"Гол. інженер · Олег", "pto":"ВТВ", "accountant":"Бухгалтер", "foreman":"Виконроб", "blocked":"Видалити доступ"}
         if target == tid:
             options.pop("blocked")
             label += "\nВласна робоча роль · /admin res — повернутися до адміністратора"
@@ -58,7 +58,7 @@ class CommandHandlers:
                 oldEngineer=u["engineer"], oldName=u["full_name"], expires=time.time()+300))
             return self.send(tid, label+"\nНадішліть новий ПІБ. Роль залишиться без змін. /cancel — скасувати.")
         if choice == "foreman":
-            return self.send(tid, label+"\nПрораб · Оберіть головного інженера.", ikb([
+            return self.send(tid, label+"\nВиконроб · Оберіть головного інженера.", ikb([
                 [("Саша", f"role:{target}:teamS"), ("Олег", f"role:{target}:teamO")],
                 [("До ролей", f"person:{target}")]]))
         engineer = {"teamS":"Саша", "teamO":"Олег"}.get(choice, "")

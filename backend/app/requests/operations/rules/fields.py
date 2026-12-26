@@ -1,4 +1,4 @@
-"""Поля форм: роботи, чеки, об’єкт, зауваження ПТО."""
+"""Поля форм: роботи, чеки, об’єкт, зауваження ВТВ."""
 from __future__ import annotations
 
 from typing import Any
@@ -88,7 +88,7 @@ def _check_receipt_type(payload: dict[str, Any], previous: dict[str, Any] | None
         if receipt_type is None:
             return None  # Стара заявка без категорії.
     if not isinstance(receipt_type, str) or receipt_type not in RECEIPT_TYPES:
-        raise AppError("Оберіть категорію відшкодування: матеріали, заправка авто або генератор.")
+        raise AppError("Оберіть категорію відшкодування: матеріали, заправлення авто або генератор.")
     return receipt_type
 
 
@@ -162,7 +162,7 @@ def _work_titles(record: dict[str, Any]) -> list[str]:
 
 
 def apply_work_flags(record: dict[str, Any], payload: dict[str, Any], note: str) -> str:
-    """Зберігає позначені ПТО рядки робіт і повертає текст для історії."""
+    """Зберігає позначені ВТВ рядки робіт і повертає текст для історії."""
     flags = payload.get("workFlags", [])
     titles = _work_titles(record)
     if (
@@ -171,7 +171,7 @@ def apply_work_flags(record: dict[str, Any], payload: dict[str, Any], note: str)
     ):
         raise AppError("Позначте лише наявні рядки робіт.")
     if flags and not note:
-        raise AppError("Додайте коментар ПТО до позначених робіт.")
+        raise AppError("Додайте коментар ВТВ до позначених робіт.")
     record["workFlags"] = sorted(flags)
     if not flags:
         return ""

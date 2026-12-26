@@ -29,7 +29,7 @@ class DocsTests(unittest.TestCase):
         cls.server = LiveServer()
         cls.tokens = {}
         for uid, name, role, team in (
-            (1, "Адмін", "pto", ""), (2, "Прораб", "foreman", "Саша"), (3, "ПТО", "pto", ""),
+            (1, "Адмін", "pto", ""), (2, "Виконроб", "foreman", "Саша"), (3, "ВТВ", "pto", ""),
             (4, "Бухгалтер", "accountant", ""),
         ):
             cls.db.user_repo.upsert(uid, "", name, role, team)

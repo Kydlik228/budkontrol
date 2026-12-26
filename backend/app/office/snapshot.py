@@ -58,7 +58,7 @@ class SnapshotService:
         }
 
     def _build_directory(self, viewer: dict[str, Any] | None, requests: list[dict[str, Any]]) -> list[dict[str, str]]:
-        """Який прораб до якої команди належить."""
+        """Який виконроб до якої команди належить."""
         users = [viewer] if viewer else self.user_repo.get_all(only_active=False)
         directory: dict[str, str] = {}
         for user in users:

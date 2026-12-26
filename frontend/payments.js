@@ -106,7 +106,7 @@ function paymentRows(arr) {
 
 function paymentPage() {
   const arr = filtered(viewRequests());
-  return heading('Список оплат', 'Головний інженер → прораб → заявки за номером. Введіть суму або виберіть весь залишок і натисніть «Записати».') +
+  return heading('Список оплат', 'Головний інженер → виконроб → заявки за номером. Введіть суму або виберіть весь залишок і натисніть «Записати».') +
     '<section class="panel pay-toolbar"><div><span class="muted">Всього до видачі</span><h2 id="paymentTotal">' +
     money(sum(arr.map(due))) +
     '</h2></div><label>Дата видачі <input id="paymentDate" type="date" max="' +

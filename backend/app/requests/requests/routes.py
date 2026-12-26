@@ -25,7 +25,7 @@ SEARCH_FIELDS = ("number", "object_name", "executor", "items", "foreman", "engin
 RequestBody = Annotated[dict[str, Any], Depends(
     JSONBody(5 * 1024 * 1024, "Invalid JSON", size_error="Payload too large", size_status=413)
 )]
-ActionBody = Annotated[dict[str, Any], Depends(JSONBody(65535, "Невірні дані", size_error="Невірний розмір"))]
+ActionBody = Annotated[dict[str, Any], Depends(JSONBody(65535, "Неправильні дані", size_error="Неправильний розмір"))]
 ActionUser = Annotated[dict[str, Any], Depends(BrowserUserDep("Потрібно увійти.", 401))]
 
 
@@ -62,17 +62,17 @@ def get_requests(
 )
 def create_request(user: CurrentUser, body: RequestBody, response: Response) -> RequestCreatedOut | RequestIdOut:
     """
-    **Хто:** прораб. Потрібний варіант оберіть у списку **Examples**.
+    **Хто:** виконроб. Потрібний варіант оберіть у списку **Examples**.
 
     Сайт подає заявки через **POST /api/operation** з `action: "new"`: там є фото й захист від подвійного
     надсилання. Цей роут простіший і лишився для сумісності.
 
-    **Далі:** візьміть `id` із відповіді. ПТО погоджує заявку через **POST /api/operation**, `action: "approve"`.
+    **Далі:** візьміть `id` із відповіді. ВТВ погоджує заявку через **POST /api/operation**, `action: "approve"`.
     """
     with bad_request_errors():
         data = RequestCreate.from_body(body)
         if user["source"] == "browser" and user["role"] != "foreman":
-            raise ForbiddenError("Потрібен кабінет прораба")
+            raise ForbiddenError("Потрібен кабінет виконроба")
         services = get_office_services(user)
         if data.edit_id:
             _resubmit(services, user, data.edit_id, data)

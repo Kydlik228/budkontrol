@@ -49,7 +49,7 @@ function renderPage(records, titles, descriptions) {
 
   const subtitles = {
     closed: 'Повністю оплачені та закриті заявки',
-    queue: 'Нові заявки, що потребують рішення ПТО',
+    queue: 'Нові заявки, що потребують рішення ВТВ',
     payments: 'Погоджені заявки та фактичні платежі',
     reports: 'Звіти та залишки до звітування'
   };
@@ -67,7 +67,7 @@ function render() {
       administrator: 'Робочі заявки',
       manager: 'Фінансовий контроль',
       foreman: 'Мій робочий кабінет',
-      pto: 'Кабінет ПТО',
+      pto: 'Кабінет ВТВ',
       accountant: 'Кабінет бухгалтерії',
       engineerS: 'Головний інженер · Саша',
       engineerO: 'Головний інженер · Олег Шалун'
@@ -76,14 +76,14 @@ function render() {
       administrator: 'Заявки, об’єкти, оплати та працівники',
       manager: 'Загальний стан фінансів та заявок по об’єктах',
       foreman: 'Заявки, оплати та звітування за отримані кошти',
-      pto: 'Перевірка заявок і звітів прорабів',
+      pto: 'Перевірка заявок і звітів виконробів',
       accountant: 'Контроль фактичних видач і залишків до оплати',
       engineerS: 'Заявки вашої команди та об’єкти',
       engineerO: 'Заявки вашої команди та об’єкти'
     };
   $('#content').innerHTML = '<div class="banner"><div><strong>' + esc(uiState.currentUser?.name || '') + ' · ' +
     esc(roles[uiState.role]) + (uiState.role === 'foreman' && uiState.currentUser?.owner ? ' · ' + esc(uiState.currentUser.engineer) : '') +
-    '</strong> · ' + (uiState.currentUser?.ownerMode ? uiState.role === 'foreman' ? 'Режим власника — ви дієте від імені обраного прораба, автор дії — керівник' : 'Режим власника — дії записуються від вашого імені' : uiState.training ? 'Тестовий реєстр' : 'Робочий реєстр') +
+    '</strong> · ' + (uiState.currentUser?.ownerMode ? uiState.role === 'foreman' ? 'Режим власника — ви дієте від імені обраного виконроба, автор дії — керівник' : 'Режим власника — дії записуються від вашого імені' : uiState.training ? 'Тестовий реєстр' : 'Робочий реєстр') +
     '</div><button id="refreshState">Оновити дані</button></div>' + renderPage(a, titles, desc);
   $('#numberSort')?.addEventListener('change', e => {
     if (!['asc', 'desc'].includes(e.target.value)) return;

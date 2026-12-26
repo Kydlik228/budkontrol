@@ -25,7 +25,7 @@ function postingCard(r, p, review = false) {
     amt = isCheck ? r.approved : p.amount,
     docCount = isCheck ? (r.receipts || []).length : (p.attachments || []).length,
     docLabel = p.summaryOnly ? 'Зведена сума (без дати)' : isCheck ? 'Чеки: ' + docCount : 'Документи: ' + docCount;
-  const status = review ? '<span class="badge report">На перевірці</span>' : p.posting ? '<span class="posting-status posted">Проведено в 1С</span>' : '<span class="posting-status waiting">Очікує 1С</span>';
+  const status = review ? '<span class="badge report">На перевірці</span>' : p.posting ? '<span class="posting-status posted">Проведено в обліковій програмі</span>' : '<span class="posting-status waiting">Очікує проведення</span>';
   return '<article class="posting-card"><div class="posting-main"><div class="posting-line"><button class="link-button" data-open="' +
     r.id +
     '">№' +
@@ -43,7 +43,7 @@ function postingCard(r, p, review = false) {
     dateFmt(isCheck ? r.review : p.review || p.date) +
     ' · ' +
     docLabel + (p.posting ? ' · ' + esc(p.posting.actor) + ' ' + timeFmt(p.posting.date) : '') +
-    '</p>' + (p.posting?.reference ? '<p class="muted">Документ 1С: ' + esc(p.posting.reference) + '</p>' : '') +
+    '</p>' + (p.posting?.reference ? '<p class="muted">Документ в обліковій програмі: ' + esc(p.posting.reference) + '</p>' : '') +
     '</div><div class="posting-side"><strong>' +
     money(amt) +
     '</strong><div class="posting-actions"><button class="btn mini" data-act="postingDetail" data-id="' +
@@ -57,7 +57,7 @@ function postingCard(r, p, review = false) {
     '" data-report="' +
     esc(id) +
     '">Повернути</button>' : !review && hasRole('accountant') && !p.posting ? '<button class="btn primary mini" data-act="post1c" data-id="' + r.id + '" data-report="' + esc(id) +
-    '">Проведено в 1С</button>' : '') +
+    '">Проведено в обліковій програмі</button>' : '') +
     '</div></div></article>';
 }
 
@@ -67,7 +67,7 @@ function correctionPanel(arr) {
     c
   }))).sort((a, b) => b.c.date.localeCompare(a.c.date));
   if (!cs.length) return '';
-  return '<section class="panel"><div class="table-top"><h2>Коригування в 1С</h2><b>' +
+  return '<section class="panel"><div class="table-top"><h2>Коригування в обліковій програмі</h2><b>' +
     cs.filter(x => !x.c.posting).length +
     ' до проведення</b></div>' + cs.map(({
     r,
@@ -84,7 +84,7 @@ function correctionPanel(arr) {
     ' · ' +
     dateFmt(c.date) +
     '</p>' + (hasRole('accountant') && !c.posting ? '<button class="btn primary mini" data-act="correct1c" data-id="' + r.id + '" data-report="' + esc(c.id) +
-    '">Підтвердити коригування в 1С</button>' : '') +
+    '">Підтвердити коригування в обліковій програмі</button>' : '') +
     '</div>').join('') + '</section>';
 }
 
@@ -96,7 +96,7 @@ function postingPage(arr) {
     pending = all.filter(x => !x.p.posting),
     done = all.filter(x => x.p.posting);
   const selected = uiState.postingMode === 'done' ? done : uiState.postingMode === 'all' ? all : pending;
-  return heading('Звіти · 1С', 'Погоджені ПТО звіти та чеки. Бухгалтер проводить їх у 1С і підтверджує тут.') +
+  return heading('Звіти · Облікова програма', 'Погоджені ВТВ звіти та чеки. Бухгалтер проводить їх в обліковій програмі і підтверджує тут.') +
     correctionPanel(arr) +
     '<section class="panel posting-panel"><div class="posting-toolbar"><button class="btn ' + (uiState.postingMode === 'pending' ? 'primary' : '') +
     '" data-posting-mode="pending" id="postPending">До проведення (' +
@@ -151,7 +151,7 @@ function ptoReportsPage(arr) {
     r,
     p
   })));
-  return heading('Погодження звітів', 'Перегляньте суму та документи, погодьте або поверніть прорабу.') +
+  return heading('Погодження звітів', 'Перегляньте суму та документи, погодьте або поверніть виконробу.') +
     '<section class="panel posting-panel">' +
     filters() +
     '<div id="rows">' +
@@ -169,12 +169,12 @@ function postingDetail(r, id) {
     '<p class="compact-post-amount">' +
     money(isCheck ? r.amount : p.amount) +
     '</p></div><div class="action-list posting-modal-actions">' + (hasRole('accountant') && !p.posting && (isCheck ? r.stage === 'approved' : p.state === 'accepted') ? '<button class="btn primary" data-act="post1c" data-id="' + r.id + '" data-report="' + esc(id) +
-    '">Проведено в 1С</button>' : hasRole('pto') && !isCheck && p.state === 'pending' ? '<button class="btn primary" data-act="acceptReport" data-id="' + r.id + '" data-report="' + esc(id) +
+    '">Проведено в обліковій програмі</button>' : hasRole('pto') && !isCheck && p.state === 'pending' ? '<button class="btn primary" data-act="acceptReport" data-id="' + r.id + '" data-report="' + esc(id) +
     '">Погодити звіт</button><button class="btn danger" data-act="rejectReport" data-id="' +
     r.id +
     '" data-report="' +
     esc(id) +
-    '">Повернути</button>' : '') + (p.posting ? '<span class="posting-status posted">Проведено в 1С · ' + esc(p.posting.actor) + '</span>' : '') +
+    '">Повернути</button>' : '') + (p.posting ? '<span class="posting-status posted">Проведено в обліковій програмі · ' + esc(p.posting.actor) + '</span>' : '') +
     '</div>' +
     docs, true);
 }
@@ -183,15 +183,15 @@ function confirmPosting(r, id) {
   if (!hasRole('accountant')) return;
   const p = r.kind === 'receipt' && id === 'receipt' ? r : r.reports.find(x => x.id === id);
   if (!p || p.posting || (r.kind === 'receipt' ? r.stage !== 'approved' : p.state !== 'accepted')) return;
-  openModal('Підтвердити проведення в 1С', form('<div class="compact-op"><b>№' + esc(requestNo(r)) + ' · ' + esc(r.project) + '</b><p>' + esc(r.person) +
+  openModal('Підтвердити проведення в обліковій програмі', form('<div class="compact-op"><b>№' + esc(requestNo(r)) + ' · ' + esc(r.project) + '</b><p>' + esc(r.person) +
     ' · ' +
     money(r.kind === 'receipt' ? r.approved : p.amount) +
-    '</p></div><p>Підтверджуйте лише після фактичного проведення в 1С.</p>' +
-    field('Номер документа 1С *', 'reference', 'text', '', 'required maxlength="120" pattern=".*\\S.*" placeholder="Якщо номера немає, введіть «нема»" title="Введіть номер документа 1С або «нема»"'), 'Підтвердити проведення'));
+    '</p></div><p>Підтверджуйте лише після фактичного проведення в обліковій програмі.</p>' +
+    field('Номер документа в обліковій програмі *', 'reference', 'text', '', 'required maxlength="120" pattern=".*\\S.*" placeholder="Якщо номера немає, введіть «нема»" title="Введіть номер документа в обліковій програмі або «нема»"'), 'Підтвердити проведення'));
   attachForm(f => perform('/api/operation', requestPayload('post1c', r, {
     reportId: id,
     reference: f.get('reference').trim()
-  }), null, 'Проведення в 1С підтверджено.'));
+  }), null, 'Проведення в обліковій програмі підтверджено.'));
 }
 export {
   confirmPosting,

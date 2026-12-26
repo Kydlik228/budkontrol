@@ -9,7 +9,7 @@ from app.common.errors import AppError, ForbiddenError, UnauthorizedError
 from app.users.credentials.service import CredentialsService
 from app.users.two_factor.service import TwoFactorService
 
-WRONG_CODE = "Невірний код."
+WRONG_CODE = "Неправильний код."
 
 
 class LoginService:
@@ -32,7 +32,7 @@ class LoginService:
         self.attempts.register(key, PASSWORD_LIMIT)
         uid = self.credentials.verify(login, password)
         if uid is None or not self.auth.get_profile(uid):
-            raise UnauthorizedError("Невірний логін або пароль.")
+            raise UnauthorizedError("Неправильний логін або пароль.")
         self.attempts.clear(key)
         if self._needs_code(uid, device):
             return LoginOut(step="code", ticket=self.auth.create_token(uid, "code"))
@@ -101,7 +101,7 @@ class LoginService:
         key = f"password:{uid}"
         self.attempts.register(key, CODE_LIMIT)
         if not self.credentials.check_current(uid, current):
-            raise AppError("Поточний пароль невірний.")
+            raise AppError("Поточний пароль неправильний.")
         self.attempts.clear(key)
         self.credentials.set_password(uid, password)
         # Завершує сеанси на всіх пристроях, крім цього.

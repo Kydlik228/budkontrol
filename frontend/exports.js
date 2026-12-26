@@ -21,7 +21,7 @@ import { notify } from './render.js';
 import { uiState } from './state.js';
 
 function exportCSV() {
-  const rows = [['№ заявки', 'Головний інженер', 'Прораб', 'Виконавець', 'Назва об’єкта', 'Дата заявки', 'Тип заявки', 'Назва роботи / чеки', 'Одиниця виміру', 'Кількість', 'Ціна за од.', 'Сума за роботу', 'Сума заявки', 'Погоджено', 'Отримав', 'Дата останньої видачі', 'Треба отримати', 'Відзвітував', 'Дата погодження останнього звіту', 'Треба відзвітувати', 'Статус', 'Проведення 1С'], ...filtered(viewRequests()).map(r => [requestNo(r), engineerOf(r), r.person, r.executor || '', r.project, dateFmt(r.created), isReceipt(r) ? receiptLabel(r) : 'Роботи', isReceipt(r) ? (r.receipts || []).length + ' чеків' : worksOf(r).map(w => w.title).join(' | '), worksOf(r).map(w => w.unit || '').join(' | '), worksOf(r).map(w => w.quantity ?? '').join(' | '), worksOf(r).map(w => w.price ?? '').join(' | '), worksOf(r).map(w => lineAmount(w) ?? '').join(' | '), r.amount, r.approved, paid(r), dateFmt(r.payments.at(-1)?.date), r.stage === 'approved' ? due(r) : '', reported(r), dateFmt(isReceipt(r) ? r.review : r.reports.filter(x => x.state === 'accepted').at(-1)?.review), outstanding(r), statuses[status(r)], postingEntries(r).length ? postingEntries(r).every(p => p.posting) ? 'Проведено' : 'Очікує' : ''])];
+  const rows = [['№ заявки', 'Головний інженер', 'Виконроб', 'Виконавець', 'Назва об’єкта', 'Дата заявки', 'Тип заявки', 'Назва роботи / чеки', 'Одиниця виміру', 'Кількість', 'Ціна за од.', 'Сума за роботу', 'Сума заявки', 'Погоджено', 'Отримав', 'Дата останньої видачі', 'Треба отримати', 'Відзвітував', 'Дата погодження останнього звіту', 'Треба відзвітувати', 'Статус', 'Облікова програма'], ...filtered(viewRequests()).map(r => [requestNo(r), engineerOf(r), r.person, r.executor || '', r.project, dateFmt(r.created), isReceipt(r) ? receiptLabel(r) : 'Роботи', isReceipt(r) ? (r.receipts || []).length + ' чеків' : worksOf(r).map(w => w.title).join(' | '), worksOf(r).map(w => w.unit || '').join(' | '), worksOf(r).map(w => w.quantity ?? '').join(' | '), worksOf(r).map(w => w.price ?? '').join(' | '), worksOf(r).map(w => lineAmount(w) ?? '').join(' | '), r.amount, r.approved, paid(r), dateFmt(r.payments.at(-1)?.date), r.stage === 'approved' ? due(r) : '', reported(r), dateFmt(isReceipt(r) ? r.review : r.reports.filter(x => x.state === 'accepted').at(-1)?.review), outstanding(r), statuses[status(r)], postingEntries(r).length ? postingEntries(r).every(p => p.posting) ? 'Проведено' : 'Очікує' : ''])];
   let csv = '\ufeff' + rows.map(row => row.map(v => {
     let s = String(v);
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
@@ -41,7 +41,7 @@ function exportCSV() {
 function exportLedger() {
   const type = uiState.view,
     rows = ledgerRows(type),
-    data = [['Дата', '№ заявки', 'Прораб', 'Назва об’єкта', 'Сума', 'Примітка / кому за що', 'Поточний залишок'], ...rows.map(({
+    data = [['Дата', '№ заявки', 'Виконроб', 'Назва об’єкта', 'Сума', 'Примітка / кому за що', 'Поточний залишок'], ...rows.map(({
       r,
       x
     }) => [dateFmt(x.date), requestNo(r), r.person, r.project, x.amount, x.note, type === 'issued' ? due(r) : outstanding(r)])];
@@ -96,32 +96,32 @@ function downloadBackupExcel() {
 function backupSheets(s) {
   const r = s.requests,
     team = q => q.engineer && ENGINEERS.includes(q.engineer) ? q.engineer : s.directory.find(x => x.name === q.person)?.engineer || 'Не призначено';
-  const hdr = ['№ заявки', 'Головний інженер', 'Прораб', 'Об’єкт', 'Дата заявки', 'Виконавець', 'Роботи', 'Сума заявки', 'Погоджено', 'Отримав', 'Треба отримати', 'Відзвітував', 'Треба відзвітувати', 'Статус', 'Дата погодження', 'Дата необхідної оплати', 'Додатковий опис', 'Коментар ПТО', 'Документи'];
+  const hdr = ['№ заявки', 'Головний інженер', 'Виконроб', 'Об’єкт', 'Дата заявки', 'Виконавець', 'Роботи', 'Сума заявки', 'Погоджено', 'Отримав', 'Треба отримати', 'Відзвітував', 'Треба відзвітувати', 'Статус', 'Дата погодження', 'Дата необхідної оплати', 'Додатковий опис', 'Коментар ВТВ', 'Документи'];
   const row = q => [q.id, team(q), q.person, q.project, q.created, q.executor || '', worksOf(q).map(w => w.title).join(' | '), q.amount, q.approved, paid(q), due(q), reported(q), outstanding(q), statuses[status(q)], q.review || '', q.due || '', q.description || '', q.note || '', q.files.join(' | ')];
   return [...[...ENGINEERS, 'Не призначено'].map(e => ({
     name: 'Реєстр ' + e,
     rows: [hdr, ...r.filter(q => team(q) === e).map(row)]
   })), {
     name: 'Роботи',
-    rows: [['№ заявки', 'Головний інженер', 'Прораб', '№ позиції', 'Найменування робіт', 'Од. виміру', 'Кількість', 'Ціна за од.', 'Сума'], ...r.flatMap(q => worksOf(q).map((w, i) => [q.id, team(q), q.person, i + 1, w.title, w.unit, w.quantity, w.price, lineAmount(w)]))]
+    rows: [['№ заявки', 'Головний інженер', 'Виконроб', '№ позиції', 'Найменування робіт', 'Од. виміру', 'Кількість', 'Ціна за од.', 'Сума'], ...r.flatMap(q => worksOf(q).map((w, i) => [q.id, team(q), q.person, i + 1, w.title, w.unit, w.quantity, w.price, lineAmount(w)]))]
   }, {
     name: 'Видано',
-    rows: [['№ заявки', 'Інженер', 'Прораб', 'Об’єкт', 'Дата', 'Сума', 'Спосіб', 'Примітка'], ...r.flatMap(q => q.payments.map(x => [q.id, team(q), q.person, q.project, x.date, x.amount, x.method, x.note]))]
+    rows: [['№ заявки', 'Інженер', 'Виконроб', 'Об’єкт', 'Дата', 'Сума', 'Спосіб', 'Примітка'], ...r.flatMap(q => q.payments.map(x => [q.id, team(q), q.person, q.project, x.date, x.amount, x.method, x.note]))]
   }, {
     name: 'Відзвітовано',
-    rows: [['№ заявки', 'Інженер', 'Прораб', 'Об’єкт', 'Дата', 'Сума', 'Статус', 'Коментар', 'Дата рішення', 'Примітка ПТО', 'Документи'], ...r.flatMap(q => q.reports.map(x => [q.id, team(q), q.person, q.project, x.date, x.amount, {
+    rows: [['№ заявки', 'Інженер', 'Виконроб', 'Об’єкт', 'Дата', 'Сума', 'Статус', 'Коментар', 'Дата рішення', 'Примітка ВТВ', 'Документи'], ...r.flatMap(q => q.reports.map(x => [q.id, team(q), q.person, q.project, x.date, x.amount, {
       pending: 'На перевірці',
       accepted: 'Погоджено',
       rejected: 'Повернуто'
     }[x.state], x.note, x.review, x.comment, x.files.join(' | ')]))]
   }, {
     name: 'Архів повернень',
-    rows: [['№ заявки', 'Інженер', 'Прораб', 'Дата', 'Сума', 'Примітка'], ...r.flatMap(q => q.refunds.map(x => [q.id, team(q), q.person, x.date, x.amount, x.note]))]
+    rows: [['№ заявки', 'Інженер', 'Виконроб', 'Дата', 'Сума', 'Примітка'], ...r.flatMap(q => q.refunds.map(x => [q.id, team(q), q.person, x.date, x.amount, x.note]))]
   }, {
     name: 'Чеки',
-    rows: [['№', 'Об’єкт', 'Прораб', 'Вид', 'Сума', 'Фото'], ...r.flatMap(q => (q.receipts || []).map(x => [q.id, q.project, q.person, receiptLabel(q), x.amount, x.photo.name]))]
+    rows: [['№', 'Об’єкт', 'Виконроб', 'Вид', 'Сума', 'Фото'], ...r.flatMap(q => (q.receipts || []).map(x => [q.id, q.project, q.person, receiptLabel(q), x.amount, x.photo.name]))]
   }, {
-    name: 'Проведення 1С',
+    name: 'Облікова програма',
     rows: [['№', 'Сума', 'Дата', 'Бухгалтер', 'Документ'], ...r.flatMap(q => postingEntries(q).map(x => [q.id, x.amount, x.posting?.date || 'Очікує', x.posting?.actor || '', x.posting?.reference || '']))]
   }, {
     name: 'Коригування',
@@ -130,7 +130,7 @@ function backupSheets(s) {
     name: 'Історія',
     rows: [['№ заявки', 'Дата', 'Користувач', 'Роль', 'Дія'], ...r.flatMap(q => q.history.map(x => [q.id, x.date, x.actor, x.role, x.action]))]
   }, {
-    name: 'Прораби',
+    name: 'Виконроби',
     rows: [['ПІБ', 'Головний інженер'], ...s.directory.map(x => [x.name, x.engineer])]
   }, {
     name: 'Об’єкти',

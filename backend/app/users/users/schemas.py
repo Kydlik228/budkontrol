@@ -59,10 +59,10 @@ class StaffCreateIn(BaseModel):
 
     name: str = Field(max_length=200, description="ПІБ працівника")
     role: str = Field(description=(
-        "foreman: прораб, pto: ПТО, accountant: бухгалтер, manager: керуючий, "
+        "foreman: виконроб, pto: ВТВ, accountant: бухгалтер, manager: керівник, "
         "engineerS: гол. інженер Саша, engineerO: гол. інженер Олег"
     ))
-    engineer: str = Field("", description="Команда прораба: Саша або Олег. Для інших ролей не потрібно")
+    engineer: str = Field("", description="Команда виконроба: Саша або Олег. Для інших ролей не потрібно")
     login: str = Field(max_length=64, description=LOGIN_RULES)
     tg_id: int | None = Field(None, gt=0, lt=LOCAL_ID_START, description=(
         "Telegram ID, якщо є. Потрібен для сповіщень і входу з Telegram, додати його пізніше не можна"

@@ -30,18 +30,18 @@ DESCRIPTION = """
 
 | Крок | `action` | Хто | Що далі |
 |---|---|---|---|
-| 1 | `new` | Прораб | Заявка чекає на ПТО |
-| 2 | `approve` або `return` | ПТО | Погоджено → оплата. Повернуто → прораб виправляє через `edit` |
+| 1 | `new` | Виконроб | Заявка чекає на ВТВ |
+| 2 | `approve` або `return` | ВТВ | Погоджено → оплата. Повернуто → виконроб виправляє через `edit` |
 | 3 | `pay` | Бухгалтер | Можна частинами |
-| 4 | `report` | Прораб | Звіт чекає на ПТО. Можна частинами |
-| 5 | `acceptReport` або `rejectReport` | ПТО | Прийнято → 1С. Відхилено → прораб подає новий `report` |
-| 6 | `refund` | Бухгалтер | Лише якщо прораб повертає невикористані гроші |
+| 4 | `report` | Виконроб | Звіт чекає на ВТВ. Можна частинами |
+| 5 | `acceptReport` або `rejectReport` | ВТВ | Прийнято → проведення. Відхилено → виконроб подає новий `report` |
+| 6 | `refund` | Бухгалтер | Лише якщо виконроб повертає невикористані гроші |
 | 7 | `post1c` | Бухгалтер | Звіт проведено |
 
 **Порядок для відшкодування за чеками:** `newReceipt` → `approve` на повну суму → `pay` і `post1c`
 з `reportId: "receipt"`. Окремий звіт не потрібен: чеки вже є звітом.
 
-Адміністратор може виконувати дії ПТО та бухгалтера, але не подає заявок і звітів за прораба.
+Адміністратор може виконувати дії ВТВ та бухгалтера, але не подає заявок і звітів за виконроба.
 """
 
 _FIELDS: dict[str, dict[str, Any]] = {
@@ -72,7 +72,7 @@ _FIELDS: dict[str, dict[str, Any]] = {
         }},
     },
     "receiptType": {
-        "type": "string", "description": "Категорія чеків: materials (матеріали), car (заправка авто), generator",
+        "type": "string", "description": "Категорія чеків: materials (матеріали), car (заправлення авто), generator",
     },
     "receiptItems": {
         "type": "array", "description": "Від 1 до 15 чеків, у кожного власне фото",
@@ -106,7 +106,7 @@ _FIELDS: dict[str, dict[str, Any]] = {
         "type": "string", "description": "id звіту: requests[].reports[].id. Для заявки з чеками в post1c: receipt",
     },
     "reason": {"type": "string", "description": "Причина зміни. Для ptoEdit, editReport і transferReport обов’язкова"},
-    "reference": {"type": "string", "description": "Номер документа 1С. Немає номера: напишіть «нема»"},
+    "reference": {"type": "string", "description": "Номер документа в обліковій програмі. Немає номера: напишіть «нема»"},
     "correctionId": {"type": "string", "description": "Лише correct1c: requests[].corrections[].id"},
     "targets": {
         "type": "array", "description": "Лише transferReport: до 10 заявок. Разом рівно сума розписки",
@@ -116,9 +116,9 @@ _FIELDS: dict[str, dict[str, Any]] = {
             "amount": {"type": "number", "description": "Яку частину перенести, грн"},
         }},
     },
-    "crossForeman": {"type": "boolean", "description": "transferReport: true, якщо цільова заявка іншого прораба"},
+    "crossForeman": {"type": "boolean", "description": "transferReport: true, якщо цільова заявка іншого виконроба"},
     "approved": {"type": "number", "description": "ptoEdit для вже погодженої заявки на роботи: погоджена сума, грн"},
-    "person": {"type": "string", "description": "ptoEdit, необов’язково: ПІБ прораба, якому передати заявку"},
+    "person": {"type": "string", "description": "ptoEdit, необов’язково: ПІБ виконроба, якому передати заявку"},
     "created": {"type": "string", "description": "ptoEdit, необов’язково: дата подання, РРРР-ММ-ДД"},
     "receipts": {
         "type": "array", "items": {"type": "object"},
@@ -128,70 +128,70 @@ _FIELDS: dict[str, dict[str, Any]] = {
 }
 
 _EXAMPLES: dict[str, tuple[str, str, dict[str, Any]]] = {
-    "new": ("Прораб: подати заявку на роботи", "Перший крок. Далі ПТО виконує approve.", {
+    "new": ("Виконроб: подати заявку на роботи", "Перший крок. Далі ВТВ виконує approve.", {
         "action": "new", "clientId": "заявка-1", "project": _PROJECT, "executor": "ФОП Петренко",
         "due": "2027-01-15", "description": "Другий поверх", "workItems": [_WORK],
     }),
-    "newReceipt": ("Прораб: подати чеки на відшкодування", "Приклад уже містить маленьке тестове фото.", {
+    "newReceipt": ("Виконроб: подати чеки на відшкодування", "Приклад уже містить маленьке тестове фото.", {
         "action": "newReceipt", "clientId": "чеки-1", "project": _PROJECT, "receiptType": "materials",
         "due": "2027-01-15", "description": "", "receiptItems": [{"amount": 450.5, "note": "Цемент", "fileIndex": 0}],
         "_uploads": [_PHOTO],
     }),
-    "edit": ("Прораб: виправити заявку на роботи", (
-        "Доки ПТО не погодив або після return. Надсилайте всі поля, а не лише змінені."
+    "edit": ("Виконроб: виправити заявку на роботи", (
+        "Доки ВТВ не погодив або після return. Надсилайте всі поля, а не лише змінені."
     ), {
         "action": "edit", **_TARGET, "project": _PROJECT, "executor": "ФОП Петренко", "due": "2027-01-15",
         "description": "Другий поверх", "workItems": [{**_WORK, "quantity": 100}],
     }),
-    "editReceipt": ("Прораб: виправити заявку з чеками", "Категорію змінити не можна.", {
+    "editReceipt": ("Виконроб: виправити заявку з чеками", "Категорію змінити не можна.", {
         "action": "editReceipt", **_TARGET, "project": _PROJECT, "due": "2027-01-15", "description": "",
         "receiptItems": [{"amount": 400, "note": "Цемент", "photoKey": "attachments[].key з GET /api/office"}],
     }),
-    "approve": ("ПТО: погодити", "Не більше суми заявки, а для чеків рівно їхня сума. Далі pay.", {
+    "approve": ("ВТВ: погодити", "Не більше суми заявки, а для чеків рівно їхня сума. Далі pay.", {
         "action": "approve", **_TARGET, "amount": 21600, "note": "",
     }),
-    "return": ("ПТО: повернути прорабу на доопрацювання", "note обов’язковий. Далі прораб виконує edit.", {
+    "return": ("ВТВ: повернути виконробу на доопрацювання", "note обов’язковий. Далі виконроб виконує edit.", {
         "action": "return", **_TARGET, "note": "Уточніть площу", "workFlags": [1],
     }),
-    "pay": ("Бухгалтер: внести оплату", "Лише для погодженої заявки. Далі прораб виконує report.", {
+    "pay": ("Бухгалтер: внести оплату", "Лише для погодженої заявки. Далі виконроб виконує report.", {
         "action": "pay", **_TARGET, "amount": 21600, "date": "2026-12-26", "method": "Безготівково", "note": "",
     }),
-    "report": ("Прораб: відзвітувати", "Для погодженої заявки на роботи. Далі ПТО виконує acceptReport.", {
+    "report": ("Виконроб: відзвітувати", "Для погодженої заявки на роботи. Далі ВТВ виконує acceptReport.", {
         "action": "report", **_TARGET, "amount": 21600, "note": "Роботи виконано", "_uploads": [_PHOTO],
     }),
-    "acceptReport": ("ПТО: прийняти звіт", "Далі бухгалтер виконує post1c.", {
+    "acceptReport": ("ВТВ: прийняти звіт", "Далі бухгалтер виконує post1c.", {
         "action": "acceptReport", **_TARGET, "reportId": _REPORT_ID, "note": "",
     }),
-    "rejectReport": ("ПТО: повернути звіт", "note обов’язковий. Далі прораб подає новий report.", {
+    "rejectReport": ("ВТВ: повернути звіт", "note обов’язковий. Далі виконроб подає новий report.", {
         "action": "rejectReport", **_TARGET, "reportId": _REPORT_ID, "note": "Немає підпису на розписці",
     }),
-    "refund": ("Бухгалтер: прийняти повернення залишку", "Прораб віддав невикористані гроші. note обов’язковий.", {
+    "refund": ("Бухгалтер: прийняти повернення залишку", "Виконроб віддав невикористані гроші. note обов’язковий.", {
         "action": "refund", **_TARGET, "amount": 600, "date": "2026-12-26", "note": "Залишок готівкою",
     }),
-    "post1c": ("Бухгалтер: провести в 1С", "Для прийнятого звіту. Для заявки з чеками reportId: receipt.", {
+    "post1c": ("Бухгалтер: провести в обліковій програмі", "Для прийнятого звіту. Для заявки з чеками reportId: receipt.", {
         "action": "post1c", **_TARGET, "reportId": _REPORT_ID, "reference": "00012",
     }),
-    "correct1c": ("Бухгалтер: підтвердити коригування в 1С", (
-        "Коригування з’являється, коли ПТО змінив уже погоджену заявку або прийнятий звіт."
+    "correct1c": ("Бухгалтер: підтвердити коригування в обліковій програмі", (
+        "Коригування з’являється, коли ВТВ змінив уже погоджену заявку або прийнятий звіт."
     ), {
         "action": "correct1c", **_TARGET, "correctionId": "id коригування з GET /api/office", "reference": "00013",
     }),
-    "ptoEdit": ("ПТО: виправити будь-яку заявку", (
-        "Також погоджену, тоді вкажіть і approved. Надсилайте всі поля. Без person прораб не зміниться."
+    "ptoEdit": ("ВТВ: виправити будь-яку заявку", (
+        "Також погоджену, тоді вкажіть і approved. Надсилайте всі поля. Без person виконроб не зміниться."
     ), {
         "action": "ptoEdit", **_TARGET, "reason": "Помилка в кількості", "project": _PROJECT,
         "executor": "ФОП Петренко", "due": "2027-01-15", "description": "", "note": "", "workItems": [_WORK],
         "approved": 21600,
     }),
-    "editReport": ("ПТО: виправити звіт", "Замінює суму, дату й коментар звіту.", {
+    "editReport": ("ВТВ: виправити звіт", "Замінює суму, дату й коментар звіту.", {
         "action": "editReport", **_TARGET, "reportId": _REPORT_ID, "amount": 20000, "date": "2026-12-26",
         "note": "Роботи виконано", "reason": "Помилка в сумі",
     }),
-    "transferReport": ("ПТО: перенести звіт на інші заявки", "Сума частин має точно дорівнювати сумі звіту.", {
+    "transferReport": ("ВТВ: перенести звіт на інші заявки", "Сума частин має точно дорівнювати сумі звіту.", {
         "action": "transferReport", **_TARGET, "reportId": _REPORT_ID, "reason": "Подано не до тієї заявки",
         "targets": [{"id": 2, "version": 0, "amount": 21600}], "crossForeman": False,
     }),
-    "cancelRequest": ("Видалити в кошик", "Прораб: власну, доки не погоджено. ПТО та адміністратор: будь-яку.", {
+    "cancelRequest": ("Видалити в кошик", "Виконроб: власну, доки не погоджено. ВТВ та адміністратор: будь-яку.", {
         "action": "cancelRequest", **_TARGET, "confirmed": True,
     }),
     "restoreRequest": ("Відновити з кошика", "Доки не минув строк restoreUntil із GET /api/office.", {

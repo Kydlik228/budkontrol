@@ -33,7 +33,7 @@ function ptoEditForm(r) {
   if (!hasRole('pto')) return;
   const legacySimple = r.legacy && !r.workItems?.length;
   const basic = selectField('Об’єкт', 'project', [...new Set([r.project, ...uiState.projects])], r.project) +
-    selectField('Прораб', 'person', [...new Set([r.person, ...uiState.members.filter(x => x.role === 'foreman' && x.active).map(x => x.name)])], r.person) +
+    selectField('Виконроб', 'person', [...new Set([r.person, ...uiState.members.filter(x => x.role === 'foreman' && x.active).map(x => x.name)])], r.person) +
     field('Дата заявки', 'created', 'date', String(r.created || '').slice(0, 10)) +
     field('Виконавець', 'executor', 'text', r.executor || '') +
     field('Потрібна оплата до', 'due', 'date', r.due || '');
@@ -45,11 +45,11 @@ function ptoEditForm(r) {
     field('Примітка', 'receiptNote' + i, 'text', x.note || '') +
     '</div>').join('') : legacySimple ? field('Назва робіт', 'title', 'text', r.title, 'required') +
     field('Сума заявки', 'amount', 'number', r.amount, 'min="0.01" step="0.01" required') : workEditor(r);
-  openModal('Редагування №' + esc(requestNo(r)), form('<div class="notice">Зміни зберігаються в історії. Для погоджених заявок бухгалтерія отримає завдання на звірку в 1С.</div>' +
+  openModal('Редагування №' + esc(requestNo(r)), form('<div class="notice">Зміни зберігаються в історії. Для погоджених заявок бухгалтерія отримає завдання на звірку в обліковій програмі.</div>' +
     basic +
     items + (r.stage === 'approved' && !isReceipt(r) ? field('Погоджена сума', 'approved', 'number', r.approved, 'required min="0.01" step="0.01"') : '') +
     textField('Опис', 'description', r.description || '') +
-    textField('Примітка ПТО', 'note', r.note || '') +
+    textField('Примітка ВТВ', 'note', r.note || '') +
     textField('Причина виправлення', 'reason', '', true), 'Зберегти зміни'), true);
   if (!isReceipt(r) && !legacySimple) {
     bindWorks();
@@ -119,9 +119,9 @@ function transferForm(r, id) {
       '</div>').join('');
   }
   openModal('Перенести розписку · №' + esc(requestNo(r)), form('<div class="notice"><b>Сума: ' + money(p.amount) + '</b> · Дата ' + dateFmt(p.date) +
-    '<p>Розподіліть повну суму між однією або кількома заявками. Бухгалтерія отримає завдання на коригування в 1С.</p></div><div id="transferRows">' +
+    '<p>Розподіліть повну суму між однією або кількома заявками. Бухгалтерія отримає завдання на коригування в обліковій програмі.</p></div><div id="transferRows">' +
     rows() +
-    '</div><button class="btn mini" type="button" id="addAllocation">+ Додати заявку</button><p><label><input type="checkbox" name="crossForeman"> Дозволяю перенести документи до іншого прораба</label></p>' +
+    '</div><button class="btn mini" type="button" id="addAllocation">+ Додати заявку</button><p><label><input type="checkbox" name="crossForeman"> Дозволяю перенести документи до іншого виконроба</label></p>' +
     textField('Причина перенесення', 'reason', '', true), 'Перенести'), true);
   $('#addAllocation').addEventListener('click', () => {
     if (count >= 10) return;
@@ -162,12 +162,12 @@ function transferForm(r, id) {
 function correct1cForm(r, id) {
   const c = (r.corrections || []).find(x => x.id === id);
   if (!hasRole('accountant') || !c || c.posting) return;
-  openModal('Підтвердити коригування в 1С', form('<div class="notice">' + esc(c.detail) + '</div><p>' + esc(c.reason) + '</p>' +
-    field('Номер документа 1С (необов’язково)', 'reference', 'text', '', 'maxlength="120"'), 'Підтвердити'));
+  openModal('Підтвердити коригування в обліковій програмі', form('<div class="notice">' + esc(c.detail) + '</div><p>' + esc(c.reason) + '</p>' +
+    field('Номер документа в обліковій програмі (необов’язково)', 'reference', 'text', '', 'maxlength="120"'), 'Підтвердити'));
   attachForm(f => perform('/api/operation', requestPayload('correct1c', r, {
     correctionId: id,
     reference: f.get('reference')
-  }), null, 'Коригування в 1С підтверджено.'));
+  }), null, 'Коригування в обліковій програмі підтверджено.'));
 }
 
 function actForm(action, r, pid) {
@@ -183,23 +183,23 @@ function actForm(action, r, pid) {
   if (action === 'approve' && hasRole('pto') && r.stage === 'new') {
     title = 'Погодження заявки';
     fields = (isReceipt(r) ? '<div class="notice">Погодження всіх ' + r.receipts.length + ' чеків на <b>' + money(r.amount) +
-      '</b>. Після погодження звіт буде створено автоматично та передано в бухгалтерію для проведення в 1С. Якщо суми не збігаються — поверніть заявку.</div>' : amt('Погоджена сума, грн', r.amount)) +
-      textField('Коментар ПТО', 'note') +
+      '</b>. Після погодження звіт буде створено автоматично та передано в бухгалтерію для проведення в обліковій програмі. Якщо суми не збігаються — поверніть заявку.</div>' : amt('Погоджена сума, грн', r.amount)) +
+      textField('Коментар ВТВ', 'note') +
       workReviewPicker(r);
     submit = isReceipt(r) ? 'Погодити чеки' : 'Погодити';
     handler = f => perform('/api/operation', requestPayload('approve', r, {
       amount: isReceipt(r) ? r.amount : getAmount(f, r.amount),
       note: f.get('note'),
       workFlags: readWorkFlags(f)
-    }), null, isReceipt(r) ? 'Чеки погоджено. Передано до бухгалтерії та 1С.' : 'Заявку передано на оплату.', true);
+    }), null, isReceipt(r) ? 'Чеки погоджено. Передано до бухгалтерії для проведення.' : 'Заявку передано на оплату.', true);
   } else if (action === 'return' && hasRole('pto') && r.stage === 'new') {
     title = '❗ Повернення заявки';
     fields = textField('Що потрібно виправити?', 'note', '', true) + workReviewPicker(r);
-    submit = 'Повернути прорабу';
+    submit = 'Повернути виконробу';
     handler = f => perform('/api/operation', requestPayload('return', r, {
       note: f.get('note'),
       workFlags: readWorkFlags(f)
-    }), null, 'Заявку повернуто прорабу.', true);
+    }), null, 'Заявку повернуто виконробу.', true);
   } else if (action === 'pay' && hasRole('accountant') && r.stage === 'approved' && due(r) > 0) {
     title = 'Фіксація оплати';
     fields = '<div class="notice">Залишок до оплати: ' + money(due(r)) + '</div>' + fullCheck('modal') +
@@ -221,7 +221,7 @@ function actForm(action, r, pid) {
       amt('Фактично витрачено, грн', available(r)) +
       textField('Коментар (необов’язково)', 'note') +
       filesField();
-    submit = 'Передати звіт у ПТО';
+    submit = 'Передати звіт у ВТВ';
     handler = f => perform('/api/operation', requestPayload('report', r, {
       amount: getAmount(f, available(r)),
       note: f.get('note')
@@ -230,7 +230,7 @@ function actForm(action, r, pid) {
     let accept = action === 'acceptReport';
     title = accept ? 'Погодження звіту' : 'Повернення звіту';
     fields = '<div class="notice">Сума звіту: ' + money(p.amount) + '</div>' +
-      textField('Коментар ПТО', 'note', '', !accept);
+      textField('Коментар ВТВ', 'note', '', !accept);
     submit = accept ? 'Погодити звіт' : 'Повернути звіт';
     handler = f => perform('/api/operation', requestPayload(action, r, {
       reportId: p.id,
