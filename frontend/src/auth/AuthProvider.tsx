@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { apiPost, getToken, removeToken, saveToken } from '../api'
 import { AuthContext } from './AuthContext'
@@ -6,17 +6,18 @@ import { AuthContext } from './AuthContext'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoggedIn, setIsLoggedIn] = useState(() => !!getToken())
 
-  const login = (token: string) => {
+  const login = useCallback((token: string) => {
+    removeToken()
     saveToken(token)
     setIsLoggedIn(true)
-  }
+  }, [])
 
-  const forget = () => {
+  const forget = useCallback(() => {
     removeToken()
     setIsLoggedIn(false)
-  }
+  }, [])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await apiPost('/logout', {})
     } catch {
@@ -24,12 +25,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       forget()
     }
-  }
+  }, [forget])
 
   useEffect(() => {
     window.addEventListener('auth:logout', forget)
     return () => window.removeEventListener('auth:logout', forget)
-  }, [])
+  }, [forget])
 
-  return <AuthContext.Provider value={{ isLoggedIn, login, logout }}>{children}</AuthContext.Provider>
+  const value = useMemo(() => ({ isLoggedIn, login, logout }), [isLoggedIn, login, logout])
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

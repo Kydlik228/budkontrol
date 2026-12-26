@@ -3,16 +3,17 @@
 /* Кольори кабінету: класи на зразок bg-brand, text-muted, border-line. */
 @theme {
   --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --color-page: #f4f6f9;
+  --color-page: #edf2f7;
   --color-ink: #192637;
-  --color-muted: #617083;
-  --color-line: #e0e6ec;
-  --color-nav: #16283b;
-  --color-brand: #167b65;
-  --color-brand-dark: #0f6351;
+  --color-muted: #526478;
+  --color-line: #dce4ec;
+  --color-nav: #172e47;
+  --color-brand: #11765d;
+  --color-brand-dark: #0d5f4b;
+  --color-brand-soft: #edf7f4;
   --color-mark: #39b89a;
   --color-focus: #68bfa9;
-  --color-danger: #b3261e;
+  --color-danger: #a72937;
 }
 
 @layer base {
@@ -29,4 +30,31 @@
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
+}
+
+/* Таблиці реєстрів і журналів. */
+@utility data-table {
+  @apply w-full border-collapse text-left text-sm;
+
+  th {
+    @apply bg-[#e8f0f8] px-3 py-2.5 align-bottom text-[13px] leading-tight font-semibold text-[#294560];
+  }
+
+  td {
+    @apply border-b border-line px-3 py-2.5 align-top;
+  }
+
+  tbody tr:nth-child(even) {
+    @apply bg-[#f4f7fb];
+  }
+
+  tfoot td {
+    @apply border-t border-b-0 border-[#c8ded4] bg-[#e8f3ef] font-bold text-[#176d5b];
+  }
+}
+
+/* Тестовий кабінет: заявки зі смугами, щоб не сплутати з робочими. */
+.training .record {
+  border-left: 3px solid #dc2626;
+  background-image: repeating-linear-gradient(135deg, rgb(220 38 38 / 0.1) 0 5px, transparent 5px 15px);
 }

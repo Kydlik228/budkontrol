@@ -1,9 +1,18 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import ProtectedRoute from './auth/ProtectedRoute'
 import Layout from './components/Layout'
-import HomePage from './pages/HomePage'
+import Toast from './components/Toast'
+import { NAV_ITEMS } from './office/navigation'
+import { useOffice } from './office/OfficeContext'
+import { OfficeProvider } from './office/OfficeProvider'
+import HelpPage from './pages/HelpPage'
 import LoginPage from './pages/LoginPage'
+
+const PAGES: Record<string, ReactNode> = {
+  '/help': <HelpPage />,
+}
 
 function App() {
   return (
@@ -12,15 +21,27 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<ProtectedRoute />}>
-            <Route element={<Layout />}>
-              <Route path="/" element={<HomePage />} />
+            <Route element={<OfficeProvider><Outlet /></OfficeProvider>}>
+              <Route element={<Layout />}>
+                {Object.entries(PAGES).map(([path, page]) => (
+                  <Route key={path} path={path} element={<AllowedPage path={path}>{page}</AllowedPage>} />
+                ))}
+                <Route path="*" element={<Navigate to="/help" replace />} />
+              </Route>
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      <Toast />
     </AuthProvider>
   )
+}
+
+// Сторінку, якої немає в меню цієї ролі, не можна відкрити й за адресою.
+function AllowedPage({ path, children }: { path: string; children: ReactNode }) {
+  const { role } = useOffice()
+  const item = NAV_ITEMS.find(entry => entry.path === path)
+  return item?.allowed(role) ? children : <Navigate to="/" replace />
 }
 
 export default App

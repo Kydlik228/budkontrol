@@ -18,7 +18,7 @@ function LoginForm({ title, button, error, loading, onSubmit, onRestart, childre
       <h1 className="text-2xl font-bold">{title}</h1>
       {children}
       {error && <p role="alert" className="text-danger">{error}</p>}
-      <Button type="submit" disabled={loading} className="mt-1 w-full">{loading ? 'Зачекайте…' : button}</Button>
+      <Button type="submit" variant="primary" size="lg" disabled={loading} className="mt-1 w-full">{loading ? 'Зачекайте…' : button}</Button>
       {onRestart && <Button variant="link" onClick={onRestart}>Увійти іншим акаунтом</Button>}
     </form>
   )
