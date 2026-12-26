@@ -14,7 +14,7 @@ class MetaRepository:
 
     def get(self, key: str, default: Any = None) -> Any:
         with self.db.lock:
-            row = self.db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+            row = self.db.conn.execute("SELECT value FROM meta WHERE key=%s", (key,)).fetchone()
         return json.loads(row[0]) if row else default
 
     def put(self, key: str, value: Any) -> None:
@@ -22,28 +22,28 @@ class MetaRepository:
 
     def get_text(self, key: str) -> str | None:
         with self.db.lock:
-            row = self.db.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+            row = self.db.conn.execute("SELECT value FROM meta WHERE key=%s", (key,)).fetchone()
         return row[0] if row else None
 
     def put_text(self, key: str, value: str) -> None:
         with self.db.lock:
             self.db.conn.execute(
-                "INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                "INSERT INTO meta(key,value) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (key, value),
             )
 
     def add_text(self, key: str, value: str) -> None:
         """Записує значення, лише якщо ключа ще немає."""
         with self.db.lock:
-            self.db.conn.execute("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT DO NOTHING", (key, value))
+            self.db.conn.execute("INSERT INTO meta(key,value) VALUES(%s,%s) ON CONFLICT DO NOTHING", (key, value))
 
     def get_by_prefix(self, prefix: str, limit: int) -> list[tuple[str, str]]:
         with self.db.lock:
             rows = self.db.conn.execute(
-                "SELECT key,value FROM meta WHERE key LIKE ? ORDER BY key LIMIT ?", (prefix + "%", limit)
+                "SELECT key,value FROM meta WHERE key LIKE %s ORDER BY key LIMIT %s", (prefix + "%", limit)
             ).fetchall()
         return [(row[0], row[1]) for row in rows]
 
     def delete(self, key: str) -> None:
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM meta WHERE key=?", (key,))
+            self.db.conn.execute("DELETE FROM meta WHERE key=%s", (key,))

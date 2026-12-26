@@ -1,9 +1,6 @@
-import os,tempfile,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
-from pathlib import Path
-tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false')
-os.environ["BK_STORAGE"]="sqlite"
-os.environ.pop("DATABASE_URL",None)
+import urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
+from tests.environment import prepare
+prepare()
 from app.auth.permissions import is_office_admin
 from app.common.constants import TEST_ROLES
 from app.common.dates import today_kyiv
@@ -13,7 +10,7 @@ from app.core.deps import get_training_services
 from app.core.factories import build_services
 from app.training.service import resolve_tester
 from tests.live_server import LiveServer
-d=build_services(Database(settings.DB_PATH))
+d=build_services(Database())
 for i,r in enumerate(['foreman','manager','pto','accountant','foreman'],1):d.user_repo.upsert(i,'','Test'+str(i),r,'Саша')
 d.projects.add('Office','Test')
 server=LiveServer()
@@ -79,21 +76,6 @@ call("operation",dict(action="new",clientId="new",project="Site",executor="Test"
 assert call("office",t=tester,role="foreman")["requests"][0]["title"]=="Paint"
 assert not get_training_services().db.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchall()
 assert len(d.requests.get_visible())==3
-with tempfile.TemporaryDirectory() as old:
-    root=Path(old)
-    for uid in (5,6):
-        prior=build_services(Database(root/f"training-{uid}.sqlite",training=True))
-        actor=dict(tg_id=uid,full_name=str(uid),role="foreman",engineer="Саша")
-        rid=prior.requests.create(actor,"Site","X",[dict(title="Example",quantity=1,unit="шт",price_kop=200)])["id"]
-        prior.requests.approve(rid,d.user_repo.get(3),200)
-        prior.payments.add(rid,d.user_repo.get(4),100,"cash","","2026-01-01")
-        prior.reports.create(rid,actor,100,"",report_id="same")
-    merged=build_services(Database(root/"training-shared.sqlite",training=True))
-    merged.training.merge_personal_databases()
-    merged.training.merge_personal_databases()
-    rr=merged.requests.get_visible()
-    assert len(rr)==2 and all(r["paid_kop"]==100 and r["pending_kop"]==100 for r in rr)
-    assert len(set(r["id"] for r in rr))==2
 
 # ADMIN_TESTS
 def denied(fn):

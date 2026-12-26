@@ -1,20 +1,17 @@
 """Як сервер віддає зібраний фронтенд."""
-import os
 import tempfile
 import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
 
-TMP = tempfile.TemporaryDirectory()
-SITE = Path(TMP.name) / "dist"
-os.environ.update(
-    DB_PATH=TMP.name + "/test.db", DATA_DIR=TMP.name, BK_ENV_FILE=os.devnull, BK_STORAGE="sqlite",
-    TWO_FACTOR_REQUIRED="false", SITE_DIR=str(SITE),
-)
-os.environ.pop("DATABASE_URL", None)
+from tests.environment import prepare
 
-from tests.live_server import LiveServer
+FOLDER = tempfile.TemporaryDirectory()
+SITE = Path(FOLDER.name) / "dist"
+prepare(SITE_DIR=str(SITE))
+
+from tests.live_server import LiveServer  # noqa: E402
 
 
 class StaticTests(unittest.TestCase):
@@ -57,8 +54,9 @@ class StaticTests(unittest.TestCase):
         self.assertIn("immutable", headers["Cache-Control"])
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
 
+        (SITE.parent / "secret.txt").write_text("secret", encoding="utf-8")
         # Замість відсутнього файлу чи роуту не можна віддавати сторінку
-        for path in ("/assets/old.js", "/favicon.ico", "/api/nope", "/api", "/%2e%2e/test.db"):
+        for path in ("/assets/old.js", "/favicon.ico", "/api/nope", "/api", "/%2e%2e/secret.txt"):
             self.assertEqual(self.get(path)[0], 404, path)
 
 

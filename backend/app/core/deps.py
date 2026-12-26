@@ -7,10 +7,9 @@ from fastapi import Depends, Request, Security
 from fastapi.security import APIKeyHeader
 
 from app.common.errors import AppError
-from app.core.config import settings
 from app.core.database import Database
+from app.core.db import TRAINING_SCHEMA
 from app.core.factories import Services, build_services
-from app.training.service import SHARED_NAME
 
 # Лише для кнопки Authorize у /docs: самі заголовки перевіряє AuthService.
 _session_header = APIKeyHeader(
@@ -37,7 +36,7 @@ def get_live_services() -> Services:
     global _live
     with _guard:
         if _live is None:
-            _live = build_services(Database(settings.DB_PATH))
+            _live = build_services(Database())
         return _live
 
 
@@ -46,9 +45,7 @@ def get_training_services() -> Services:
     global _training
     with _guard:
         if _training is None:
-            services = build_services(Database(settings.DB_PATH.parent / SHARED_NAME, training=True))
-            services.training.merge_personal_databases()
-            _training = services
+            _training = build_services(Database(TRAINING_SCHEMA))
         return _training
 
 

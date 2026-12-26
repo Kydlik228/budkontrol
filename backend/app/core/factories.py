@@ -27,7 +27,6 @@ from app.requests.reports.service import ReportService
 from app.requests.requests.repository import RequestRepository
 from app.requests.requests.service import RequestService
 from app.requests.work_items.repository import WorkItemRepository
-from app.training.service import TrainingService
 from app.users.credentials.repository import CredentialsRepository
 from app.users.credentials.service import CredentialsService
 from app.users.two_factor.repository import TwoFactorRepository
@@ -56,7 +55,6 @@ class Services:
     office: OfficeService
     editors: EditorService
     backups: BackupService
-    training: TrainingService
     notifications: NotificationService
 
 
@@ -109,6 +107,5 @@ def build_services(db: Database) -> Services:
         office=OfficeService(db, meta_repo, user_repo, users, snapshots),
         editors=EditorService(request_repo, project_repo),
         backups=BackupService(db, snapshots),
-        training=TrainingService(db, request_repo),
         notifications=notifications,
     )

@@ -1,20 +1,17 @@
 """Документація /docs: усе описано, а приклади справді працюють."""
 import json
-import os
-import tempfile
 import unittest
 import urllib.error
 import urllib.request
 
 from cryptography.fernet import Fernet
 
-tmp = tempfile.TemporaryDirectory()
-os.environ.update(
-    DB_PATH=tmp.name + "/docs.db", DATA_DIR=tmp.name, BOT_TOKEN="test", BK_ENV_FILE=os.devnull,
-    BK_STORAGE="sqlite", TWO_FACTOR_REQUIRED="false", TWO_FACTOR_KEY=Fernet.generate_key().decode(),
+from tests.environment import prepare
+
+prepare(
+    TWO_FACTOR_KEY=Fernet.generate_key().decode(),
     BK_OFFICE_ADMINS='{"1":"Адміністратор"}', API_DOCS="true",
 )
-os.environ.pop("DATABASE_URL", None)
 
 from app.core.deps import get_live_services  # noqa: E402
 from tests.live_server import LiveServer  # noqa: E402

@@ -2,8 +2,6 @@
 import hashlib
 import hmac
 import json
-import os
-import tempfile
 import time
 import unittest
 import urllib.error
@@ -12,13 +10,12 @@ import urllib.request
 
 from cryptography.fernet import Fernet
 
-tmp = tempfile.TemporaryDirectory()
-os.environ.update(
-    DB_PATH=tmp.name + "/auth.db", DATA_DIR=tmp.name, BOT_TOKEN="test", BK_ENV_FILE=os.devnull,
-    BK_STORAGE="sqlite", TWO_FACTOR_REQUIRED="true", TWO_FACTOR_KEY=Fernet.generate_key().decode(),
+from tests.environment import prepare
+
+prepare(
+    TWO_FACTOR_REQUIRED="true", TWO_FACTOR_KEY=Fernet.generate_key().decode(),
     BK_OFFICE_ADMINS='{"1":"Адміністратор","2":"Другий адміністратор"}',
 )
-os.environ.pop("DATABASE_URL", None)
 
 import pyotp  # noqa: E402
 

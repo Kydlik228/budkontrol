@@ -54,8 +54,8 @@ class NotificationService:
         return bool(found and found[0] == notice["uid"])
 
     def notify_request(self, user: dict[str, Any], action: str, request_id: int) -> None:
-        # Навчальні дії та перевірки у тимчасових таблицях працівників не турбують.
-        if user.get("tester") or self.db.is_training or self.db.path is None:
+        # Навчальні дії працівників не турбують.
+        if user.get("tester") or self.db.is_training:
             return
         found = self.request_repo.get_owner_and_stage(request_id)
         if not found:

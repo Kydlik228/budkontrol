@@ -12,12 +12,12 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute("DROP TABLE IF EXISTS budkontrol.user_states")
+    op.execute("DROP TABLE IF EXISTS user_states")
 
 
 def downgrade() -> None:
     op.execute("""
-        CREATE TABLE budkontrol.user_states (
+        CREATE TABLE user_states (
             tg_id BIGINT PRIMARY KEY,
             flow TEXT NOT NULL,
             step TEXT NOT NULL,

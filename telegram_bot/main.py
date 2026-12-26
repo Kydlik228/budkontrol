@@ -87,11 +87,10 @@ async def run(bot: Bot, services: Services) -> None:
 def main() -> None:
     configure_logging()
     bot = create_bot()
-    db = Database(settings.DB_PATH)
+    db = Database()
     try:
         services = build_services(db)
         resolve_tester(services.meta, services.user_repo)
-        log.info("Storage bot: %s", db.engine)
         asyncio.run(run(bot, services))
     except KeyboardInterrupt:
         pass

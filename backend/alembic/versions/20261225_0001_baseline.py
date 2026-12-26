@@ -1,7 +1,7 @@
 """Початкова схема budkontrol
 
-SQL зафіксовано навмисно: міграція не повинна змінюватися разом із schema.sql.
-IF NOT EXISTS дозволяє застосувати її до бази, створеної через run_all.py.
+Схему в SQL не вказано: env.py застосовує міграції і до робочої схеми, і до навчальної.
+IF NOT EXISTS дозволяє застосувати її до бази, створеної ще до Alembic.
 
 Revision ID: 0001
 Revises:
@@ -14,12 +14,12 @@ branch_labels = None
 depends_on = None
 
 SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS budkontrol.meta (
+CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.users (
+CREATE TABLE IF NOT EXISTS users (
     tg_id BIGINT PRIMARY KEY,
     username TEXT NOT NULL DEFAULT '',
     full_name TEXT NOT NULL,
@@ -30,14 +30,14 @@ CREATE TABLE IF NOT EXISTS budkontrol.users (
     active BIGINT NOT NULL DEFAULT 1
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.projects (
+CREATE TABLE IF NOT EXISTS projects (
     id BIGSERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
     added_by TEXT NOT NULL DEFAULT '',
     created_at TEXT
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.requests (
+CREATE TABLE IF NOT EXISTS requests (
     id BIGINT PRIMARY KEY,
     project TEXT NOT NULL,
     person_tg_id BIGINT,
@@ -58,9 +58,9 @@ CREATE TABLE IF NOT EXISTS budkontrol.requests (
     description TEXT NOT NULL DEFAULT ''
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.work_items (
+CREATE TABLE IF NOT EXISTS work_items (
     id BIGSERIAL PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     pos BIGINT NOT NULL,
     title TEXT NOT NULL,
     unit TEXT NOT NULL,
@@ -68,9 +68,9 @@ CREATE TABLE IF NOT EXISTS budkontrol.work_items (
     price_kop BIGINT
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.payments (
+CREATE TABLE IF NOT EXISTS payments (
     id BIGSERIAL PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     amount_kop BIGINT NOT NULL,
     pay_date TEXT NOT NULL,
     method TEXT NOT NULL,
@@ -79,9 +79,9 @@ CREATE TABLE IF NOT EXISTS budkontrol.payments (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.reports (
+CREATE TABLE IF NOT EXISTS reports (
     id TEXT PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     amount_kop BIGINT NOT NULL,
     date TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
@@ -91,18 +91,18 @@ CREATE TABLE IF NOT EXISTS budkontrol.reports (
     created_by TEXT NOT NULL DEFAULT ''
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.refunds (
+CREATE TABLE IF NOT EXISTS refunds (
     id BIGSERIAL PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     amount_kop BIGINT NOT NULL,
     date TEXT NOT NULL,
     note TEXT NOT NULL DEFAULT '',
     created_by TEXT NOT NULL DEFAULT ''
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.attachments (
+CREATE TABLE IF NOT EXISTS attachments (
     id BIGSERIAL PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     report_id TEXT,
     tg_file_id TEXT NOT NULL DEFAULT '',
     kind TEXT NOT NULL CHECK(kind IN ('photo', 'document')),
@@ -113,16 +113,16 @@ CREATE TABLE IF NOT EXISTS budkontrol.attachments (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.history (
+CREATE TABLE IF NOT EXISTS history (
     id BIGSERIAL PRIMARY KEY,
-    request_id BIGINT NOT NULL REFERENCES budkontrol.requests(id) ON DELETE CASCADE,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
     date TEXT NOT NULL,
     actor TEXT NOT NULL,
     role TEXT NOT NULL,
     action TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS budkontrol.user_states (
+CREATE TABLE IF NOT EXISTS user_states (
     tg_id BIGINT PRIMARY KEY,
     flow TEXT NOT NULL,
     step TEXT NOT NULL,
@@ -130,20 +130,19 @@ CREATE TABLE IF NOT EXISTS budkontrol.user_states (
     updated_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_req_stage ON budkontrol.requests(stage);
-CREATE INDEX IF NOT EXISTS idx_req_person ON budkontrol.requests(person_tg_id);
-CREATE INDEX IF NOT EXISTS idx_rep_req ON budkontrol.reports(request_id, state);
-CREATE INDEX IF NOT EXISTS idx_pay_req ON budkontrol.payments(request_id);
-CREATE INDEX IF NOT EXISTS idx_ref_req ON budkontrol.refunds(request_id);
-CREATE INDEX IF NOT EXISTS idx_att_rep ON budkontrol.attachments(report_id);
-CREATE TABLE IF NOT EXISTS budkontrol.web_access (digest TEXT PRIMARY KEY, uid BIGINT, kind TEXT, expires BIGINT);
+CREATE INDEX IF NOT EXISTS idx_req_stage ON requests(stage);
+CREATE INDEX IF NOT EXISTS idx_req_person ON requests(person_tg_id);
+CREATE INDEX IF NOT EXISTS idx_rep_req ON reports(request_id, state);
+CREATE INDEX IF NOT EXISTS idx_pay_req ON payments(request_id);
+CREATE INDEX IF NOT EXISTS idx_ref_req ON refunds(request_id);
+CREATE INDEX IF NOT EXISTS idx_att_rep ON attachments(report_id);
+CREATE TABLE IF NOT EXISTS web_access (digest TEXT PRIMARY KEY, uid BIGINT, kind TEXT, expires BIGINT);
 
--- Позначка для backend/storage.py: база готова, імпорт із SQLite не потрібен.
-CREATE TABLE IF NOT EXISTS budkontrol.migration_state (
+CREATE TABLE IF NOT EXISTS migration_state (
     version INTEGER PRIMARY KEY,
     migrated_at TIMESTAMPTZ DEFAULT now()
 );
-INSERT INTO budkontrol.migration_state(version) VALUES (1) ON CONFLICT DO NOTHING;
+INSERT INTO migration_state(version) VALUES (1) ON CONFLICT DO NOTHING;
 """
 
 

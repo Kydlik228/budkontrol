@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core.config import settings
 from app.core.database import Database
 from app.meta.repository import MetaRepository
 from app.requests.requests.service import RequestService
@@ -45,9 +46,7 @@ class AttachmentService:
 
     @property
     def directory(self) -> Path:
-        if self.db.path is None:
-            raise RuntimeError("Ця база не має сховища файлів")
-        return self.db.path.parent / ("training-documents" if self.db.is_training else "documents")
+        return settings.DATA_DIR / ("training-documents" if self.db.is_training else "documents")
 
     def parse_uploads(self, raw_files: list[dict[str, Any]], action: Any) -> list[Upload]:
         if len(raw_files) > MAX_FILES or (raw_files and action not in ACTIONS_WITH_FILES):

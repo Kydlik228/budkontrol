@@ -11,26 +11,26 @@ class WebAccessRepository:
 
     def delete_expired(self, now: float) -> None:
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM web_access WHERE expires<=?", (int(now),))
+            self.db.conn.execute("DELETE FROM web_access WHERE expires<=%s", (int(now),))
 
     def add(self, digest: str, uid: int, kind: str, expires: float) -> None:
         with self.db.lock:
-            self.db.conn.execute("INSERT INTO web_access VALUES (?,?,?,?)", (digest, uid, kind, int(expires)))
+            self.db.conn.execute("INSERT INTO web_access VALUES (%s,%s,%s,%s)", (digest, uid, kind, int(expires)))
 
     def get_uid(self, digest: str, kind: str, now: float) -> int | None:
         with self.db.lock:
             row = self.db.conn.execute(
-                "SELECT uid FROM web_access WHERE digest=? AND expires>? AND kind=?", (digest, now, kind)
+                "SELECT uid FROM web_access WHERE digest=%s AND expires>%s AND kind=%s", (digest, now, kind)
             ).fetchone()
         return row[0] if row else None
 
     def delete(self, digest: str) -> bool:
         with self.db.lock:
-            return bool(self.db.conn.execute("DELETE FROM web_access WHERE digest=?", (digest,)).rowcount)
+            return bool(self.db.conn.execute("DELETE FROM web_access WHERE digest=%s", (digest,)).rowcount)
 
     def delete_for_user(self, uid: int) -> None:
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM web_access WHERE uid=?", (uid,))
+            self.db.conn.execute("DELETE FROM web_access WHERE uid=%s", (uid,))
 
 
 class LoginAttemptRepository:
@@ -40,13 +40,13 @@ class LoginAttemptRepository:
     def add(self, key: str, now: float, expires: float) -> int:
         """Додає спробу й повертає їхню кількість від початку проміжку."""
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM login_attempts WHERE expires<=?", (int(now),))
+            self.db.conn.execute("DELETE FROM login_attempts WHERE expires<=%s", (int(now),))
             return self.db.conn.execute(
-                "INSERT INTO login_attempts(key, attempts, expires) VALUES(?,1,?)"
+                "INSERT INTO login_attempts(key, attempts, expires) VALUES(%s,1,%s)"
                 " ON CONFLICT(key) DO UPDATE SET attempts=login_attempts.attempts+1 RETURNING attempts",
                 (key, int(expires)),
             ).fetchone()[0]
 
     def delete(self, key: str) -> None:
         with self.db.lock:
-            self.db.conn.execute("DELETE FROM login_attempts WHERE key=?", (key,))
+            self.db.conn.execute("DELETE FROM login_attempts WHERE key=%s", (key,))

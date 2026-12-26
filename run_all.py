@@ -30,9 +30,8 @@ def shutdown(*_) -> None:
 signal.signal(signal.SIGTERM, shutdown)
 signal.signal(signal.SIGINT, shutdown)
 
-if settings.use_postgres:
-    from app.scripts.sqlite_import import prepare
-    prepare(settings.DB_PATH)
+# Нові міграції застосовуються до запуску сервера й бота.
+subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=str(BACKEND_DIR), check=True)
 
 procs.append(subprocess.Popen([sys.executable, "-m", "app.main"], cwd=str(BACKEND_DIR)))
 

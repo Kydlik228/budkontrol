@@ -37,12 +37,12 @@ class RequestRepository:
     def next_id(self) -> int:
         """Викликати лише всередині транзакції."""
         last = self.db.conn.execute(
-            "SELECT COALESCE(MAX(id), ?) FROM requests", (FIRST_REQUEST_ID - 1,)
+            "SELECT COALESCE(MAX(id), %s) FROM requests", (FIRST_REQUEST_ID - 1,)
         ).fetchone()[0]
         row = self.db.conn.execute("SELECT value FROM meta WHERE key='next_request_id'").fetchone()
         request_id = max(int(row[0]) if row else FIRST_REQUEST_ID, int(last) + 1)
         self.db.conn.execute(
-            "INSERT INTO meta(key, value) VALUES('next_request_id', ?)"
+            "INSERT INTO meta(key, value) VALUES('next_request_id', %s)"
             " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             (str(request_id + 1),),
         )
@@ -52,7 +52,7 @@ class RequestRepository:
         """Рядок заявки без пов'язаних записів. Заявки з кошика не повертає."""
         with self.db.lock:
             row = self.db.conn.execute(
-                f"SELECT * FROM requests WHERE id=? AND {NOT_CANCELLED}", (request_id,)
+                f"SELECT * FROM requests WHERE id=%s AND {NOT_CANCELLED}", (request_id,)
             ).fetchone()
         return dict(row) if row else None
 
@@ -65,7 +65,7 @@ class RequestRepository:
         """Працює також для заявок у кошику."""
         with self.db.lock:
             row = self.db.conn.execute(
-                "SELECT person_tg_id, stage FROM requests WHERE id=?", (request_id,)
+                "SELECT person_tg_id, stage FROM requests WHERE id=%s", (request_id,)
             ).fetchone()
         return (row[0], row[1]) if row else None
 
@@ -74,19 +74,19 @@ class RequestRepository:
             return []
         sql = "SELECT * FROM requests WHERE " + ("1=1" if with_cancelled else NOT_CANCELLED)
         if ids is not None:
-            sql += " AND id IN (" + ",".join("?" for _ in ids) + ")"
+            sql += " AND id IN (" + ",".join("%s" for _ in ids) + ")"
         with self.db.lock:
             rows = self.db.conn.execute(sql + " ORDER BY id DESC", tuple(ids or ())).fetchall()
             return [self._load_related(dict(row)) for row in rows]
 
     def insert(self, request_id: int, values: dict[str, Any]) -> None:
         columns = ",".join(("id", *values))
-        marks = ",".join("?" for _ in range(len(values) + 1))
+        marks = ",".join("%s" for _ in range(len(values) + 1))
         self.db.conn.execute(f"INSERT INTO requests({columns}) VALUES({marks})", (request_id, *values.values()))
 
     def update(self, request_id: int, values: dict[str, Any]) -> None:
-        assignments = ",".join(f"{name}=?" for name in values)
-        self.db.conn.execute(f"UPDATE requests SET {assignments} WHERE id=?", (*values.values(), request_id))
+        assignments = ",".join(f"{name}=%s" for name in values)
+        self.db.conn.execute(f"UPDATE requests SET {assignments} WHERE id=%s", (*values.values(), request_id))
 
     def _load_related(self, request: dict[str, Any]) -> dict[str, Any]:
         request_id = request["id"]
