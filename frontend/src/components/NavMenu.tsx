@@ -10,7 +10,7 @@ function NavMenu({ onSelect }: { onSelect: () => void }) {
   return (
     <nav className="flex flex-col gap-1">
       {NAV_ITEMS.filter(item => item.allowed(office.role)).map(item => {
-        const count = item.count?.(office) ?? 0
+        const count = item.count?.(office.requests, office.role) ?? 0
         return (
           <NavLink
             key={item.path}

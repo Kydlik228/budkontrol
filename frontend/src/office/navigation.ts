@@ -1,29 +1,33 @@
-import type { Office, Role } from '../types'
+import { statusOf } from '../lib/finance'
+import type { Office, Request, Role } from '../types'
 
 export interface NavItem {
   path: string
   title: string
-  icon: string // вміст SVG-іконки
+  icon: string // лінії SVG-іконки
   allowed: (role: Role) => boolean
-  count?: (office: Office) => number
+  count?: (requests: Request[], role: Role) => number
 }
 
 const everyone = () => true
 
-export const HELP: NavItem = {
-  path: '/help',
-  title: 'Довідка',
-  icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01',
-  allowed: everyone,
-}
+const LIST_ICON = 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 8h8M8 12h8M8 16h6'
 
 // Порядок пунктів у меню.
-export const NAV_ITEMS: NavItem[] = [HELP]
+export const NAV_ITEMS: NavItem[] = [
+  { path: '/', title: 'Огляд', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', allowed: everyone },
+  { path: '/requests', title: 'Реєстр заявок', icon: LIST_ICON, allowed: everyone },
+  {
+    path: '/closed', title: 'Закриті заявки', icon: LIST_ICON, allowed: everyone,
+    count: requests => requests.filter(r => statusOf(r) === 'closed').length,
+  },
+  { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
+]
 
-export function navTitle(item: NavItem, office: Office) {
-  if (office.user.role !== 'foreman') return item.title
+export function navTitle(item: NavItem, { user }: Pick<Office, 'user'>) {
+  if (user.role !== 'foreman') return item.title
   if (item.path === '/') return 'Головна'
   if (item.path === '/reports') return 'Відзвітуватися'
-  if (item.path === '/requests') return office.user.tester ? 'Спільні тестові заявки' : 'Мої заявки'
+  if (item.path === '/requests') return user.tester ? 'Спільні тестові заявки' : 'Мої заявки'
   return item.title
 }

@@ -7,10 +7,16 @@ import Toast from './components/Toast'
 import { NAV_ITEMS } from './office/navigation'
 import { useOffice } from './office/OfficeContext'
 import { OfficeProvider } from './office/OfficeProvider'
+import ClosedPage from './pages/ClosedPage'
+import DashboardPage from './pages/DashboardPage'
 import HelpPage from './pages/HelpPage'
 import LoginPage from './pages/LoginPage'
+import RequestsPage from './pages/RequestsPage'
 
 const PAGES: Record<string, ReactNode> = {
+  '/': <DashboardPage />,
+  '/requests': <RequestsPage />,
+  '/closed': <ClosedPage />,
   '/help': <HelpPage />,
 }
 
@@ -26,7 +32,7 @@ function App() {
                 {Object.entries(PAGES).map(([path, page]) => (
                   <Route key={path} path={path} element={<AllowedPage path={path}>{page}</AllowedPage>} />
                 ))}
-                <Route path="*" element={<Navigate to="/help" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>
           </Route>

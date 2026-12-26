@@ -1,5 +1,6 @@
 import type { ReceiptType, Report, Request, WorkItem } from '../types'
 import { formatQuantity } from './format'
+import { count, countReceipts } from './plural'
 
 export const WORK_LIMIT = 15
 export const RECEIPT_LIMIT = 15
@@ -38,9 +39,9 @@ export function workSummary(r: Request) {
 }
 
 export function workVolume(r: Request) {
-  if (isReceipt(r)) return `${r.receipts?.length ?? 0} чеків`
+  if (isReceipt(r)) return countReceipts(r.receipts?.length ?? 0)
   const works = worksOf(r)
-  if (works.length > 1) return `${works.length} позицій`
+  if (works.length > 1) return count(works.length, 'позиція', 'позиції', 'позицій')
   const [work] = works
   return work?.unit && work.quantity ? `${formatQuantity(work.quantity)} ${work.unit}` : 'не вказано'
 }

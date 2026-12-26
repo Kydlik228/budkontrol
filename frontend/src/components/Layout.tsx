@@ -32,7 +32,7 @@ function Layout() {
               <b className="text-[#26354a]">{current && navTitle(current, office)}</b>
             </p>
             <div className="flex min-w-0 items-center justify-end gap-3 max-md:flex-1">
-              <span className="text-[13px] max-lg:hidden">{user.name} · {ROLE_LABELS[role]}</span>
+              <span className="text-[13px] max-xl:hidden">{user.name} · {ROLE_LABELS[role]}</span>
               <RoleMenu />
               <div aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[#e2f1ee] font-bold text-[#176d5b] max-md:hidden">
                 {ROLE_LABELS[role][0]}

@@ -1,18 +1,7 @@
+import { readSetting, saveSetting } from '../lib/storage'
+
 // Ключ запам'ятованого пристрою. З ним 30 днів не питають код.
-const storageKey = (login: string) => `bkDevice:${login.trim().toLowerCase()}`
+const storageKey = (account: string) => `bkDevice:${account.trim().toLowerCase()}`
 
-export function readDevice(login: string): string {
-  try {
-    return localStorage.getItem(storageKey(login)) ?? ''
-  } catch {
-    return ''
-  }
-}
-
-export function saveDevice(login: string, device: string) {
-  try {
-    localStorage.setItem(storageKey(login), device)
-  } catch {
-    // Браузер заборонив сховище: код питатимуть щоразу.
-  }
-}
+export const readDevice = (account: string) => readSetting(storageKey(account))
+export const saveDevice = (account: string, device: string) => saveSetting(storageKey(account), device)
