@@ -121,3 +121,26 @@ CREATE INDEX IF NOT EXISTS idx_pay_req ON payments(request_id);
 CREATE INDEX IF NOT EXISTS idx_ref_req ON refunds(request_id);
 CREATE INDEX IF NOT EXISTS idx_att_rep ON attachments(report_id);
 CREATE TABLE IF NOT EXISTS web_access (digest TEXT PRIMARY KEY, uid INTEGER, kind TEXT, expires INTEGER);
+
+
+CREATE TABLE IF NOT EXISTS credentials (
+    uid INTEGER PRIMARY KEY,
+    login TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    must_change INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS two_factor (
+    uid INTEGER PRIMARY KEY,
+    secret TEXT NOT NULL DEFAULT '',
+    pending_secret TEXT NOT NULL DEFAULT '',
+    last_step INTEGER NOT NULL DEFAULT 0,
+    recovery TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS login_attempts (
+    key TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    expires INTEGER NOT NULL
+);

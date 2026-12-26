@@ -8,7 +8,7 @@ try {
  const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('JS error',e.message)});
  await page.goto(process.argv[2]);
- await page.fill('#code',process.env.BK_LOCAL_CODE);await page.click('#login button');
+ await page.fill('#loginName',process.env.BK_LOCAL_LOGIN);await page.fill('#loginPassword',process.env.BK_LOCAL_PASSWORD);await page.click('#login button');
  await page.waitForSelector('[data-act=newWorks]');
  await page.click('[data-act=newWorks]');assert.equal(await page.locator('#actionForm [name^=title]').count(),15);await page.keyboard.press('Escape');
  await page.click('[data-receipt-type=materials]');

@@ -47,7 +47,7 @@ class RequestService:
         if not row:
             raise ValueError("Заявку не знайдено.")
         if works_only and is_reimbursement(row):
-            raise ValueError("Для операцій із чеками відкрийте сайт через /site.")
+            raise ValueError("Для операцій із чеками відкрийте сайт.")
         return row
 
     # -- Зміни --------------------------------------------------------------

@@ -5,8 +5,12 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
+
 from app.common.dates import today_kyiv
-from app.core.connection import PG_DDL, TABLES, WRITE_LOCK_ID, PostgresConnection, connect, table_rows
+from app.core.config import BACKEND_DIR
+from app.core.connection import DDL, PG_DDL, TABLES, WRITE_LOCK_ID, PostgresConnection, connect, table_rows
 from app.core.database import Database
 from app.core.factories import build_services
 
@@ -27,7 +31,7 @@ def copy_and_check(source, dest):
         if name in SERIAL_TABLES and values:
             dest.execute("SELECT setval(pg_get_serial_sequence(%s, 'id'), %s)",
                          (name, max(v[0] for v in values)))
-    print("Verified all 12 tables against SQLite", flush=True)
+    print(f"Verified all {len(TABLES)} tables against SQLite", flush=True)
 
 
 def smoke() -> None:
@@ -47,8 +51,8 @@ def smoke() -> None:
         report_id = services.reports.create(rid, foreman, 100, "")
         services.reports.review(rid, report_id, pto, True)
         checked = services.requests.get(rid)
-        code = services.auth.create_token(foreman["tg_id"])
-        if not checked or checked["reported_kop"] != 100 or not services.auth.use_code(code):
+        session = services.auth.create_token(foreman["tg_id"], "session")
+        if not checked or checked["reported_kop"] != 100 or not services.auth.get_session_user(session):
             raise RuntimeError("PostgreSQL smoke test failed")
         created = services.operations.execute(foreman, dict(
             action="new", clientId="isolated", project="Тест", executor="X",
@@ -70,6 +74,11 @@ def smoke() -> None:
                 with verify.transaction():
                     copy_and_check(target, verify)
         print("Isolated PostgreSQL operations and backup test passed", flush=True)
+
+
+def upgrade_schema() -> None:
+    """Застосовує нові міграції Alembic."""
+    command.upgrade(Config(BACKEND_DIR / "alembic.ini"), "head")
 
 
 def prepare(path: Path) -> None:
@@ -99,8 +108,11 @@ def prepare(path: Path) -> None:
                     raise RuntimeError("Invalid source database")
                 with closing(sqlite3.connect(path.with_suffix(".before-postgres.db"))) as save, closing(sqlite3.connect(path)) as read:
                     read.backup(save)
+                    # Додає таблиці, яких ще не було у старій базі.
+                    save.executescript(DDL)
                     copy_and_check(save, raw)
                 raw.execute("CREATE TABLE migration_state(version INTEGER PRIMARY KEY, migrated_at TIMESTAMPTZ DEFAULT now())")
                 raw.execute("INSERT INTO migration_state(version) VALUES(1)")
         marker.write_text("PostgreSQL active. Do not start from the old SQLite file.\n")
+        upgrade_schema()
         print("PostgreSQL ready: budkontrol", flush=True)

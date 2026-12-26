@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.auth.repository import WebAccessRepository
+from app.auth.attempts import AttemptLimiter
+from app.auth.login_service import LoginService
+from app.auth.repository import LoginAttemptRepository, WebAccessRepository
 from app.auth.service import AuthService
 from app.backups.service import BackupService
 from app.core.database import Database
@@ -26,6 +28,10 @@ from app.requests.requests.repository import RequestRepository
 from app.requests.requests.service import RequestService
 from app.requests.work_items.repository import WorkItemRepository
 from app.training.service import TrainingService
+from app.users.credentials.repository import CredentialsRepository
+from app.users.credentials.service import CredentialsService
+from app.users.two_factor.repository import TwoFactorRepository
+from app.users.two_factor.service import TwoFactorService
 from app.users.user_states.repository import UserStateRepository
 from app.users.users.repository import UserRepository
 from app.users.users.service import UserService
@@ -39,6 +45,9 @@ class Services:
     user_repo: UserRepository
     user_states: UserStateRepository
     auth: AuthService
+    login: LoginService
+    credentials: CredentialsService
+    two_factor: TwoFactorService
     users: UserService
     projects: ProjectService
     requests: RequestService
@@ -70,7 +79,13 @@ def build_services(db: Database) -> Services:
 
     # services
     notifications = NotificationService(db, meta_repo, user_repo, request_repo, history_repo)
-    users = UserService(db, user_repo, state_repo, access_repo, meta_repo, notifications)
+    credentials = CredentialsService(CredentialsRepository(db))
+    two_factor = TwoFactorService(db, TwoFactorRepository(db), user_repo)
+    auth = AuthService(db, access_repo, user_repo, meta_repo, two_factor)
+    login = LoginService(auth, credentials, two_factor, AttemptLimiter(LoginAttemptRepository(db)))
+    users = UserService(
+        db, user_repo, state_repo, access_repo, meta_repo, notifications, credentials, two_factor
+    )
     projects = ProjectService(db, project_repo, meta_repo)
     requests = RequestService(db, request_repo, work_item_repo, history_repo, projects)
     attachments = AttachmentService(db, meta_repo, requests)
@@ -81,7 +96,10 @@ def build_services(db: Database) -> Services:
         meta=meta_repo,
         user_repo=user_repo,
         user_states=state_repo,
-        auth=AuthService(db, access_repo, user_repo, meta_repo),
+        auth=auth,
+        login=login,
+        credentials=credentials,
+        two_factor=two_factor,
         users=users,
         projects=projects,
         requests=requests,

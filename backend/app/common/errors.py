@@ -22,3 +22,7 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     status = 409
+
+
+class TooManyRequestsError(AppError):
+    status = 429

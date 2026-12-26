@@ -4,6 +4,7 @@ import { $, esc, people, roles } from './format.js';
 import { openModal } from './forms.js';
 import { staffForm } from './staff.js';
 import { notify, render } from './render.js';
+import { loginByTelegram } from './login.js';
 
 function clearSession() {
   sessionStorage.removeItem('bkPreviousTest');
@@ -181,17 +182,6 @@ function poll() {
 const initData = typeof location === 'undefined' ? '' : new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');
 const inMini = !!initData;
 
-function fillBrowserLogin() {
-  if (typeof location === 'undefined' || !location.hash.startsWith('#login=')) return false;
-  const code = location.hash.slice(7);
-  history.replaceState(null, '', location.pathname + location.search);
-  if (!/^[a-f0-9]{16}$/.test(code)) return false;
-  uiState.token = null;
-  $('#code').value = code;
-  $('#login').hidden = false;
-  return true;
-}
-
 async function startMini() {
   document.body.classList.add('in-mini');
   $('#login').hidden = true;
@@ -199,19 +189,16 @@ async function startMini() {
   if (!uiState.token || !stamp || sessionStorage.getItem('miniStamp') !== stamp) {
     uiState.token = null;
     for (const k of ['bkSession', 'bkRole', 'bkPreviousTest', 'miniStamp']) sessionStorage.removeItem(k);
-    const x = await api('/api/mini', {
-      initData
-    });
-    uiState.token = x.token;
-    sessionStorage.setItem('bkSession', uiState.token);
+    const user = JSON.parse(new URLSearchParams(initData).get('user') || '{}');
     sessionStorage.setItem('miniStamp', stamp);
+    await loginByTelegram(initData, user.id);
+    return;
   }
   await refresh(true);
 }
 export {
   api,
   clearSession,
-  fillBrowserLogin,
   inMini,
   openAdminChat,
   poll,

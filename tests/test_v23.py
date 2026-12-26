@@ -2,7 +2,7 @@ import os, tempfile, base64, json, uuid, datetime
 from pathlib import Path
 import urllib.request as http, urllib.error
 tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,BK_STORAGE='sqlite')
+os.environ.update(DB_PATH=tmp.name+'/v23.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',BK_STORAGE='sqlite')
 os.environ.pop('DATABASE_URL',None)
 from app.common.dates import today_kyiv
 from app.core.config import settings
@@ -162,6 +162,7 @@ if os.getenv("UI_CHECK"):
  import subprocess
  settings.OFFICE_ADMINS={"7":"Example"}
  get_training_services().projects.add("Example","Test")
- subprocess.run(["node","tests/browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_CODE=db.auth.create_token(7)))
+ db.credentials.create(7,"browser-test","local-test-password")
+ subprocess.run(["node","tests/browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_LOGIN="browser-test",BK_LOCAL_PASSWORD="local-test-password"))
 srv.shutdown()
 print("PASS v23")

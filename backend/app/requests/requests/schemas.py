@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.common.constants import STATUS_LABELS
 from app.common.money import kop_to_float, to_kop
@@ -63,40 +63,40 @@ class RequestCreate(BaseModel):
 
 
 class WorkItemOut(BaseModel):
-    pos: int
-    title: str
-    unit: str
-    quantity: float
-    price: float | None
+    pos: int = Field(description="Номер рядка")
+    title: str = Field(description="Назва роботи")
+    unit: str = Field(description="Одиниця виміру")
+    quantity: float = Field(description="Кількість")
+    price: float | None = Field(description="Ціна за одиницю, грн")
 
 
 class RequestOut(BaseModel):
-    id: int
-    number: str
-    engineer: str
-    foreman: str
-    foreman_tg_id: int | None
-    executor: str
-    object_name: str
-    req_date: str
-    due_date: str
-    items: str
-    title: str
-    category: str
-    description: str
-    amount: float
-    approved_amount: float
-    paid_amount: float
-    remaining_amount: float
-    outstanding_amount: float
-    reported_amount: float
-    pending_report_amount: float
-    return_amount: float
-    stage: str
-    status: str
-    status_label: str
-    pto_comment: str
-    work_items: list[WorkItemOut]
+    id: int = Field(description="Номер заявки для інших роутів")
+    number: str = Field(description="Номер для показу: №12")
+    engineer: str = Field(description="Команда: Саша або Олег")
+    foreman: str = Field(description="ПІБ прораба")
+    foreman_tg_id: int | None = Field(description="Номер прораба")
+    executor: str = Field(description="Хто виконує роботи")
+    object_name: str = Field(description="Об’єкт")
+    req_date: str = Field(description="Дата подання")
+    due_date: str = Field(description="Бажана дата")
+    items: str = Field(description="Усі роботи одним текстом")
+    title: str = Field(description="Коротка назва")
+    category: str = Field(description="Роботи або вид відшкодування")
+    description: str = Field(description="Пояснення прораба")
+    amount: float = Field(description="Сума заявки, грн")
+    approved_amount: float = Field(description="Погоджено ПТО, грн")
+    paid_amount: float = Field(description="Уже оплачено, грн")
+    remaining_amount: float = Field(description="Ще оплатити, грн")
+    outstanding_amount: float = Field(description="Видано, але ще не відзвітовано, грн")
+    reported_amount: float = Field(description="Прийнято звітів, грн")
+    pending_report_amount: float = Field(description="Звіти на перевірці, грн")
+    return_amount: float = Field(description="Повернуто залишку, грн")
+    stage: str = Field(description="Етап: new, returned або approved")
+    status: str = Field(description="Точніший стан, за ним працює фільтр status")
+    status_label: str = Field(description="Стан українською")
+    pto_comment: str = Field(description="Коментар ПТО")
+    work_items: list[WorkItemOut] = Field(description="Роботи окремими рядками")
 
     @classmethod
     def from_request(cls, r: dict[str, Any]) -> RequestOut:
@@ -137,16 +137,16 @@ class RequestOut(BaseModel):
 
 
 class RequestListOut(BaseModel):
-    user: UserOut
-    items: list[RequestOut]
+    user: UserOut = Field(description="Ваш профіль")
+    items: list[RequestOut] = Field(description="Знайдені заявки")
 
 
 class RequestCreatedOut(BaseModel):
-    ok: bool = True
-    id: int
-    number: str
-    item: RequestOut
+    ok: bool = Field(True, description="Готово")
+    id: int = Field(description="Номер нової заявки для інших роутів")
+    number: str = Field(description="Номер для показу")
+    item: RequestOut = Field(description="Уся заявка")
 
 
 class RequestIdOut(BaseModel):
-    id: int
+    id: int = Field(description="Номер повторно поданої заявки")

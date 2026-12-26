@@ -3,9 +3,57 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import threading
 import time
 import urllib.parse
 from typing import Any
+
+from argon2 import PasswordHasher
+from argon2.exceptions import Argon2Error, InvalidHashError
+from cryptography.fernet import Fernet, InvalidToken
+
+from app.core.config import settings
+
+_hasher = PasswordHasher()
+# Один хеш займає 64 МБ пам'яті, тому одночасно рахуємо не більше чотирьох.
+_hash_slots = threading.BoundedSemaphore(4)
+
+
+def hash_password(password: str) -> str:
+    with _hash_slots:
+        return _hasher.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    try:
+        with _hash_slots:
+            return _hasher.verify(password_hash, password)
+    except (Argon2Error, InvalidHashError):
+        return False
+
+
+def _cipher() -> Fernet:
+    try:
+        return Fernet(settings.TWO_FACTOR_KEY)
+    except ValueError as exc:
+        raise RuntimeError("Задайте TWO_FACTOR_KEY у backend/.env, приклад у .env.example") from exc
+
+
+def check_two_factor_key() -> None:
+    """Зупиняє запуск, якщо ключа немає: інакше бухгалтерія та ПТО не змогли б увійти."""
+    if settings.TWO_FACTOR_REQUIRED or settings.TWO_FACTOR_KEY:
+        _cipher()
+
+
+def encrypt_secret(value: str) -> str:
+    return _cipher().encrypt(value.encode()).decode()
+
+
+def decrypt_secret(value: str) -> str:
+    try:
+        return _cipher().decrypt(value.encode()).decode()
+    except InvalidToken as exc:
+        raise RuntimeError("Секрети зашифровано іншим TWO_FACTOR_KEY") from exc
 
 
 def token_digest(value: str) -> str:

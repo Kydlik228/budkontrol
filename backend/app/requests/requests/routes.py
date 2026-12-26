@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.auth.schemas import OkOut
 from app.common.errors import ForbiddenError
@@ -8,6 +8,8 @@ from app.common.money import to_kop
 from app.core.deps import BrowserUserDep, CurrentUser, get_office_services
 from app.core.factories import Services
 from app.core.http import JSONBody, bad_request_errors
+from app.core.openapi import REQUESTS, STAFF
+from app.requests.requests import docs
 from app.requests.requests.schemas import (
     RequestCreate,
     RequestCreatedOut,
@@ -17,7 +19,7 @@ from app.requests.requests.schemas import (
 )
 from app.users.users.schemas import UserOut
 
-router = APIRouter(prefix="/api", tags=["requests"])
+router = APIRouter(prefix="/api")
 
 SEARCH_FIELDS = ("number", "object_name", "executor", "items", "foreman", "engineer", "pto_comment")
 RequestBody = Annotated[dict[str, Any], Depends(
@@ -27,8 +29,21 @@ ActionBody = Annotated[dict[str, Any], Depends(JSONBody(65535, "Невірні �
 ActionUser = Annotated[dict[str, Any], Depends(BrowserUserDep("Потрібно увійти.", 401))]
 
 
-@router.get("/requests")
-def get_requests(user: CurrentUser, status: str = "", q: str = "") -> RequestListOut:
+@router.get("/requests", tags=[REQUESTS], summary="Список заявок із пошуком")
+def get_requests(
+    user: CurrentUser,
+    status: Annotated[str, Query(description=(
+        "Необов’язково. new: на погодженні, returned: на доопрацюванні, approved: очікує оплати, "
+        "partial: частково оплачено, paid: оплачено, report: звіт на перевірці, balance: залишок під звітом, "
+        "closed: закрито"
+    ))] = "",
+    q: Annotated[str, Query(description="Необов’язково. Пошук за номером, об’єктом, виконавцем, роботами, ПІБ")] = "",
+) -> RequestListOut:
+    """
+    Зручно переглянути й знайти заявку. Обидва поля можна лишити порожніми.
+
+    Для дій із заявкою потрібна ще `version`, а вона є лише в **GET /api/office**.
+    """
     status, search = status.strip().lower(), q.strip().lower()
     items = [RequestOut.from_request(r) for r in get_office_services(user).requests.get_visible(user)]
     if status and status != "all":
@@ -41,8 +56,19 @@ def get_requests(user: CurrentUser, status: str = "", q: str = "") -> RequestLis
     return RequestListOut(user=UserOut.from_user(user), items=items)
 
 
-@router.post("/requests", status_code=201)
+@router.post(
+    "/requests", tags=[REQUESTS], status_code=201, summary="Подати заявку (спрощено, без фото)",
+    openapi_extra=docs.CREATE,
+)
 def create_request(user: CurrentUser, body: RequestBody, response: Response) -> RequestCreatedOut | RequestIdOut:
+    """
+    **Хто:** прораб. Потрібний варіант оберіть у списку **Examples**.
+
+    Сайт подає заявки через **POST /api/operation** з `action: "new"`: там є фото й захист від подвійного
+    надсилання. Цей роут простіший і лишився для сумісності.
+
+    **Далі:** візьміть `id` із відповіді. ПТО погоджує заявку через **POST /api/operation**, `action: "approve"`.
+    """
     with bad_request_errors():
         data = RequestCreate.from_body(body)
         if user["source"] == "browser" and user["role"] != "foreman":
@@ -72,9 +98,16 @@ def _resubmit(services: Services, user: dict[str, Any], request_id: int, data: R
     services.requests.resubmit(request_id, user, data.executor, data.items_as_dicts(), data.description)
 
 
-@router.post("/action")
+@router.post("/action", tags=[STAFF], summary="Змінити роль, команду або ПІБ працівника", openapi_extra=docs.ACTION)
 def execute_action(user: ActionUser, body: ActionBody) -> OkOut:
-    """Старий загальний маршрут. Інтерфейс викликає його лише для staff."""
+    """
+    **Хто:** адміністратор. Дані працівника (`id`, `role`, `engineer`, `name`) візьміть зі списку `staff`
+    у **GET /api/office**, а потрібний варіант оберіть у списку **Examples**.
+
+    Після зміни ролі працівник має увійти знову.
+
+    Це старий загальний роут. Він приймає ще кілька дій із заявками, але для них є **POST /api/operation**.
+    """
     with bad_request_errors():
         if not _run_action(get_office_services(user), user, body):
             raise ForbiddenError("Дія недоступна")
