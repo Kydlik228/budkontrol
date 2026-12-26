@@ -8,6 +8,7 @@ import { NAV_ITEMS } from './office/navigation'
 import { useOffice } from './office/OfficeContext'
 import { OfficeProvider } from './office/OfficeProvider'
 import ApprovalsPage from './pages/ApprovalsPage'
+import BackupPage from './pages/BackupPage'
 import ClosedPage from './pages/ClosedPage'
 import DashboardPage from './pages/DashboardPage'
 import HelpPage from './pages/HelpPage'
@@ -36,6 +37,7 @@ const PAGES: Record<string, ReactNode> = {
   '/history': <HistoryPage />,
   '/projects': <ProjectsPage />,
   '/staff': <StaffPage />,
+  '/backup': <BackupPage />,
   '/help': <HelpPage />,
 }
 
