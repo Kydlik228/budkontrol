@@ -11,6 +11,7 @@ import ApprovalsPage from './pages/ApprovalsPage'
 import ClosedPage from './pages/ClosedPage'
 import DashboardPage from './pages/DashboardPage'
 import HelpPage from './pages/HelpPage'
+import HistoryPage from './pages/HistoryPage'
 import LedgerPage from './pages/LedgerPage'
 import LoginPage from './pages/LoginPage'
 import PaymentsPage from './pages/PaymentsPage'
@@ -30,6 +31,7 @@ const PAGES: Record<string, ReactNode> = {
   '/posting': <PostingPage />,
   '/issued': <LedgerPage key="issued" type="issued" />,
   '/reported': <LedgerPage key="reported" type="reported" />,
+  '/history': <HistoryPage />,
   '/help': <HelpPage />,
 }
 

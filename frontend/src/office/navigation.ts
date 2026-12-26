@@ -47,6 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { path: '/issued', title: 'Видано', icon: CARD_ICON, allowed: isOffice },
   { path: '/reported', title: 'Відзвітовано', icon: REPORT_ICON, allowed: isOffice },
+  { path: '/history', title: 'Історія операцій', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', allowed: isOffice },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]
 
