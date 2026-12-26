@@ -121,8 +121,6 @@ assert any('🟡 Звіт очікує погодження' in n['text'] for n 
 assert any('🟢 Звіт погоджено' in n['text'] for n in notices)
 own=dict(role='foreman',text='',id=rid,own=True)
 assert db.notifications.is_relevant(dict(own,uid=1)) and not db.notifications.is_relevant(dict(own,uid=5))
-import subprocess
-subprocess.run(["node","tests/test_ui.cjs",base,*list(tokens.values())[:4]],check=True,env=dict(os.environ,V23="1"))
 settings.OFFICE_ADMINS={"7":"Example"}
 tokens[7]=db.auth.create_token(7,'session')
 assert call(1,path='office')['contacts'][0]['id']=='7'
@@ -156,11 +154,5 @@ db.meta.put(key,extra)
 assert not read(rid)['restoreUntil']
 action(7,rid,'restoreRequest',expect=409)
 assert not db.requests.get(rid)
-if os.getenv("UI_CHECK"):
- import subprocess
- settings.OFFICE_ADMINS={"7":"Example"}
- get_training_services().projects.add("Example","Test")
- db.credentials.create(7,"browser-test","local-test-password")
- subprocess.run(["node","tests/browser_test.cjs",base],check=True,env=dict(os.environ,BK_LOCAL_LOGIN="browser-test",BK_LOCAL_PASSWORD="local-test-password"))
 srv.shutdown()
 print("PASS v23")

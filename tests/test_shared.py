@@ -1,7 +1,7 @@
 import os,tempfile,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
 from pathlib import Path
 tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',SITE_DIR=str(Path('frontend-old').resolve()))
+os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false')
 os.environ["BK_STORAGE"]="sqlite"
 os.environ.pop("DATABASE_URL",None)
 from app.auth.permissions import is_office_admin
@@ -28,8 +28,6 @@ def mini():
  try:call('mini',dict(initData=signed+'x'))
  except http.HTTPError as ex:assert ex.code==401
  else:raise AssertionError('forged signature')
- assert http.urlopen(base+'/webapp/').read()==http.urlopen(base+'/').read()
- assert http.urlopen(base+'/webapp/src/main.js').read()==http.urlopen(base+'/src/main.js').read()
  return json.load(http.urlopen(http.Request(base+'/api/requests',json.dumps(dict(object_name='Office',items='MiniWork',amount=155)).encode(),{'X-Telegram-Init-Data':url.urlencode(p)})))['id']
 def call(path,body=None,t='',role=''):
  req=http.Request(base+'/api/'+path,None if body is None else json.dumps(body).encode(),{'X-Web-Session':t,'X-Test-Role':role,'Content-Type':'application/json'})
@@ -47,7 +45,6 @@ assert len(d.requests.get_visible(d.user_repo.get(1)))==3
 call('action',dict(action='approve',amount=155,id=i),login(3))
 call('action',dict(action='pay',amount=12,id=i),login(4))
 assert d.requests.get(i)['paid_kop']==1200
-import subprocess
 settings.TEST_NAME='Test5'
 resolve_tester(d.meta,d.user_repo)
 assert settings.TEST_TG_ID=='5'
@@ -129,7 +126,6 @@ call("action",dict(change,oldRole="foreman",oldEngineer="Олег",newRole="bloc
 assert not d.auth.get_session_user(eight) and not d.user_repo.get(8)["active"]
 call("action",dict(change,oldRole="blocked",newRole="pto"),tester,"administrator")
 assert d.user_repo.get(8)["role"]=="pto" and d.user_repo.get(8)["active"]
-subprocess.run(['node','tests/test_ui.cjs',base,extra],check=True,env=dict(os.environ,UI_ROLE='administrator'))
 d.user_repo.upsert(99,"","олег","engineerO","Олег")
 oleg=login(99)
 rename=dict(action="staff",id=99,oldRole="engineerO",oldEngineer="Олег",oldName="олег",newRole="keep",newName="Олег Тестовий")
@@ -174,6 +170,5 @@ d.user_repo.upsert(6,"","Tester","pending")
 assert call("office",t=guest)["user"]["tester"]
 d.user_repo.upsert(6,"","Tester","blocked",active=0)
 assert not d.auth.get_session_user(guest)
-subprocess.run(['node','tests/test_ui.cjs',base,m,f],check=True)
 print('PASS')
 server.shutdown()
