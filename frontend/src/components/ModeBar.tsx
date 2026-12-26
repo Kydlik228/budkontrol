@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { useOffice } from '../office/OfficeContext'
 import { ROLE_LABELS } from '../roles'
 import Button from './Button'
@@ -6,16 +5,14 @@ import Button from './Button'
 // Смуга, яка показує, чи це робочі дані, чи тестові, і перемикає між ними.
 function ModeBar() {
   const { user, role, switchRole } = useOffice()
-  const navigate = useNavigate()
 
   const visible = user.tester ? user.office_admin || !user.training_only : user.office_admin && role === 'administrator'
   if (!visible) return null
 
-  const toggle = async () => {
+  const toggle = () => {
     const previous = sessionStorage.getItem('bkPreviousTest') ?? 'foreman'
     if (user.tester) sessionStorage.setItem('bkPreviousTest', role)
-    navigate('/')
-    await switchRole(user.tester ? (user.office_admin ? 'administrator' : '') : previous).catch(() => {})
+    switchRole(user.tester ? (user.office_admin ? 'administrator' : '') : previous)
   }
 
   return (

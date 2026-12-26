@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { useOffice } from '../office/OfficeContext'
 import { ROLE_LABELS } from '../roles'
 import type { Role } from '../types'
@@ -8,14 +7,12 @@ const selectClass = 'min-w-0 rounded-lg border-[1.5px] px-2.5 py-2 text-sm font-
 // Лише адміністратор відкриває інші кабінети: ВТВ з робочими даними та тестові ролі.
 function RoleMenu() {
   const { user, role, switchRole } = useOffice()
-  const navigate = useNavigate()
 
   if (!user.office_admin) return null
 
-  const open = async (next: string) => {
+  const open = (next: string) => {
     if (user.tester) sessionStorage.setItem('bkPreviousTest', role)
-    navigate('/')
-    await switchRole(next).catch(() => {})
+    switchRole(next)
   }
 
   return (

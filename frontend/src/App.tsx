@@ -12,6 +12,7 @@ import ClosedPage from './pages/ClosedPage'
 import DashboardPage from './pages/DashboardPage'
 import HelpPage from './pages/HelpPage'
 import LoginPage from './pages/LoginPage'
+import PaymentsPage from './pages/PaymentsPage'
 import ReportsPage from './pages/ReportsPage'
 import RequestsPage from './pages/RequestsPage'
 import TrashPage from './pages/TrashPage'
@@ -23,6 +24,7 @@ const PAGES: Record<string, ReactNode> = {
   '/approvals': <ApprovalsPage />,
   '/reports': <ReportsPage />,
   '/trash': <TrashPage />,
+  '/payments': <PaymentsPage />,
   '/help': <HelpPage />,
 }
 

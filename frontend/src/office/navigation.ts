@@ -1,5 +1,5 @@
-import { pendingReports, statusOf } from '../lib/finance'
-import { canReport, canRestore, isForeman, isPto } from '../lib/permissions'
+import { due, pendingReports, statusOf } from '../lib/finance'
+import { canReport, canRestore, isAccountant, isForeman, isPto } from '../lib/permissions'
 import type { Office, Request, Role } from '../types'
 
 export interface NavItem {
@@ -13,6 +13,7 @@ export interface NavItem {
 const everyone = () => true
 
 const LIST_ICON = 'M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 8h8M8 12h8M8 16h6'
+const CARD_ICON = 'M5 5h14a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M3 9h18M16 15h2'
 const REPORT_ICON = 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8m-8 4h6'
 
 // Порядок пунктів у меню.
@@ -34,6 +35,10 @@ export const NAV_ITEMS: NavItem[] = [
   {
     path: '/trash', title: 'Кошик', icon: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7', allowed: role => isForeman(role) || isPto(role),
     count: (requests, role) => requests.filter(r => canRestore(role, r)).length,
+  },
+  {
+    path: '/payments', title: 'Оплата для бухгалтерії', icon: CARD_ICON, allowed: isAccountant,
+    count: requests => requests.filter(r => r.stage === 'approved' && due(r) > 0).length,
   },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]

@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useDialog } from '../dialog/DialogContext'
 import { useOffice } from '../office/OfficeContext'
@@ -8,14 +7,8 @@ import NavMenu, { navButtonClass } from './NavMenu'
 
 function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { synced, user, role, switchRole } = useOffice()
-  const navigate = useNavigate()
   const { logout } = useAuth()
   const dialog = useDialog()
-
-  const openAdmin = () => {
-    navigate('/')
-    switchRole('administrator').catch(() => {})
-  }
 
   return (
     <>
@@ -27,7 +20,7 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         <NavMenu onSelect={onClose} />
         <div className="mt-auto flex flex-col gap-1">
           {user.office_admin && (user.tester || role !== 'administrator') && (
-            <button type="button" className={navButtonClass} onClick={openAdmin}>Перейти до адміністратора</button>
+            <button type="button" className={navButtonClass} onClick={() => switchRole('administrator')}>Перейти до адміністратора</button>
           )}
           <button type="button" className={navButtonClass} onClick={() => dialog.open(<ContactsDialog />)}>
             Сповістити про проблему
