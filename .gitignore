@@ -17,3 +17,7 @@ __pycache__/
 .venv/
 .ruff_cache/
 .DS_Store
+# Налаштування React-проєкту
+!/frontend/*.json
+node_modules/
+dist/

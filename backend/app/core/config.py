@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # --- Вебсервер ---
     WEB_HOST: str = "0.0.0.0"
     WEB_PORT: int = 8000
-    SITE_DIR: Path = ROOT_DIR / "frontend"
+    SITE_DIR: Path = ROOT_DIR / "frontend-old"
     INIT_DATA_MAX_AGE: int = 86400
     # Сторінка /docs з описом API, лише для розробки
     API_DOCS: bool = False
@@ -106,7 +106,7 @@ class Settings(BaseSettings):
         self.DB_PATH = ((ROOT_DIR if db_path_given else self.DATA_DIR) / self.DB_PATH).resolve()
         self.SITE_DIR = (ROOT_DIR / self.SITE_DIR).resolve()
         if not self.SITE_DIR.exists() and self.SITE_DIR.name == "site":
-            self.SITE_DIR = ROOT_DIR / "frontend"
+            self.SITE_DIR = ROOT_DIR / "frontend-old"
         return self
 
     @property

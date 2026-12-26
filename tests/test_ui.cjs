@@ -44,49 +44,49 @@ global.sessionStorage = {
 };
 const orig = fetch;
 global.fetch = (url, opt) => orig(process.argv[2] + url, opt);
-require('../frontend/src/main.js');
+require('../frontend-old/src/main.js');
 const {
   uiState
-} = require('../frontend/src/state.js');
+} = require('../frontend-old/src/state.js');
 const {
   refresh
-} = require('../frontend/src/layout/cabinet.js');
+} = require('../frontend-old/src/layout/cabinet.js');
 const {
   $
-} = require('../frontend/src/lib/format.js');
+} = require('../frontend-old/src/lib/format.js');
 const {
   navItems
-} = require('../frontend/src/layout/navigation.js');
+} = require('../frontend-old/src/layout/navigation.js');
 const {
   render
-} = require('../frontend/src/layout/render.js');
+} = require('../frontend-old/src/layout/render.js');
 const {
   WORK_LIMIT,
   due,
   paid,
   scoped
-} = require('../frontend/src/lib/model.js');
+} = require('../frontend-old/src/lib/model.js');
 const {
   detail,
   requestForm
-} = require('../frontend/src/dialogs/requests.js');
+} = require('../frontend-old/src/dialogs/requests.js');
 const {
   receiptForm
-} = require('../frontend/src/dialogs/receipts.js');
+} = require('../frontend-old/src/dialogs/receipts.js');
 const {
   paymentRows,
   saveInlinePayment
-} = require('../frontend/src/pages/payments.js');
+} = require('../frontend-old/src/pages/payments.js');
 const {
   actForm
-} = require('../frontend/src/dialogs/review.js');
+} = require('../frontend-old/src/dialogs/review.js');
 const {
   backupSheets,
   snapshot
-} = require('../frontend/src/lib/exports.js');
+} = require('../frontend-old/src/lib/exports.js');
 const {
   createXlsx
-} = require('../frontend/src/lib/xlsx.js');
+} = require('../frontend-old/src/lib/xlsx.js');
 
 async function run() {
   for (const t of process.argv.slice(3)) {

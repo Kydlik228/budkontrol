@@ -1,7 +1,7 @@
 import os,tempfile,urllib.request as http,urllib.parse as url,time,json,hashlib,hmac
 from pathlib import Path
 tmp=tempfile.TemporaryDirectory()
-os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',SITE_DIR=str(Path('frontend').resolve()))
+os.environ.update(DB_PATH=tmp.name+'/test.db',DATA_DIR=tmp.name,BOT_TOKEN='test',BK_ENV_FILE=os.devnull,TWO_FACTOR_REQUIRED='false',SITE_DIR=str(Path('frontend-old').resolve()))
 os.environ["BK_STORAGE"]="sqlite"
 os.environ.pop("DATABASE_URL",None)
 from app.auth.permissions import is_office_admin

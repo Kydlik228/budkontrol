@@ -17,7 +17,7 @@ HEADERS = {
 
 
 class FrontendFiles(StaticFiles):
-    """Папка frontend/ із заголовками безпеки."""
+    """Папка з фронтендом (SITE_DIR) із заголовками безпеки."""
 
     def file_response(self, *args: Any, **kwargs: Any) -> Response:
         response = super().file_response(*args, **kwargs)

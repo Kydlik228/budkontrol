@@ -29,7 +29,7 @@ class LayoutTests(unittest.TestCase):
                         self.assertNotEqual((node.module or "").split(".")[0], "backend", path)
 
     def test_frontend_dependencies(self):
-        directory = ROOT / "frontend"
+        directory = ROOT / "frontend-old"
         html = (directory / "index.html").read_text(encoding="utf-8")
         self.assertIn('type="module" src="src/main.js"', html)
         paths = re.findall(r'(?:src|href)="([^"]+)"', html)
