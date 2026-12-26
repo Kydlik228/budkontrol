@@ -1,4 +1,4 @@
-import { statusOf } from '../lib/finance'
+import { pendingReports, statusOf } from '../lib/finance'
 import { canReport, canRestore, isForeman, isPto } from '../lib/permissions'
 import type { Office, Request, Role } from '../types'
 
@@ -24,8 +24,12 @@ export const NAV_ITEMS: NavItem[] = [
     count: requests => requests.filter(r => statusOf(r) === 'closed').length,
   },
   {
-    path: '/reports', title: 'Погодження звітів', icon: REPORT_ICON, allowed: isForeman,
-    count: (requests, role) => requests.filter(r => canReport(role, r)).length,
+    path: '/approvals', title: 'Погодження заявок', icon: 'M9 11l2 2 4-4M4 5h16v15H4zM8 3v4m8-4v4', allowed: isPto,
+    count: requests => requests.filter(r => r.stage === 'new').length,
+  },
+  {
+    path: '/reports', title: 'Погодження звітів', icon: REPORT_ICON, allowed: role => isForeman(role) || isPto(role),
+    count: (requests, role) => requests.filter(r => (isForeman(role) ? canReport(role, r) : pendingReports(r).length > 0)).length,
   },
   {
     path: '/trash', title: 'Кошик', icon: 'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7', allowed: role => isForeman(role) || isPto(role),

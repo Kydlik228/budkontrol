@@ -9,10 +9,10 @@ import { formatDate, formatTime, money } from '../lib/format'
 import { isPto } from '../lib/permissions'
 import { useOffice } from '../office/OfficeContext'
 import type { Legacy, Request } from '../types'
-import RequestActions from './RequestActions'
 import CoreSummary from './CoreSummary'
 import ReceiptGallery from './ReceiptGallery'
 import ReportEntry, { Documents } from './ReportEntry'
+import RequestActions from './RequestActions'
 import StatusBadge from './StatusBadge'
 import WorkTable from './WorkTable'
 
@@ -71,7 +71,7 @@ function Content({ request: r }: { request: Request }) {
       {review.length > 0 && (
         <section className="flex flex-col gap-2 rounded-lg border border-[#e2d5f5] bg-[#f7f1ff] p-3">
           <h3 className="font-bold text-[#68449b]">Звіти на погодженні</h3>
-          {review.map(report => <ReportEntry key={report.id} requestId={r.id} report={report} />)}
+          {review.map(report => <ReportEntry key={report.id} request={r} report={report} />)}
         </section>
       )}
 
@@ -91,7 +91,7 @@ function Content({ request: r }: { request: Request }) {
 
       <Fold title="Звіти / розписки" count={reports.length} open={isPto(role) && reports.length > 0}>
         {!reports.length && <NoOperations />}
-        {reports.map(report => <ReportEntry key={report.id} requestId={r.id} report={report} />)}
+        {reports.map(report => <ReportEntry key={report.id} request={r} report={report} />)}
       </Fold>
 
       {r.refunds.length > 0 && (

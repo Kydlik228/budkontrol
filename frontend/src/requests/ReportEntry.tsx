@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
 import Badge from '../components/Badge'
 import type { Tone } from '../components/Badge'
 import FileLink from '../files/FileLink'
 import { formatDate, money } from '../lib/format'
-import type { Attachment, Report } from '../types'
+import ReportActions from '../reports/ReportActions'
+import type { Attachment, Report, Request } from '../types'
 
 const STATES: Record<Report['state'], { label: string; tone: Tone }> = {
   accepted: { label: 'Погоджено', tone: 'green' },
@@ -13,12 +13,11 @@ const STATES: Record<Report['state'], { label: string; tone: Tone }> = {
 }
 
 interface Props {
-  requestId: number
+  request: Request
   report: Report
-  children?: ReactNode // кнопки дій
 }
 
-function ReportEntry({ requestId, report, children }: Props) {
+function ReportEntry({ request, report }: Props) {
   const state = STATES[report.state]
 
   return (
@@ -34,9 +33,9 @@ function ReportEntry({ requestId, report, children }: Props) {
       <p className="text-[13px] text-muted">
         Подано {formatDate(report.date)}{report.review && ` · Рішення ${formatDate(report.review)}`}
       </p>
-      <Documents requestId={requestId} files={report.attachments} names={report.files} />
+      <Documents requestId={request.id} files={report.attachments} names={report.files} />
       {report.comment && <p>{report.comment}</p>}
-      {children}
+      <div className="flex flex-wrap gap-2 empty:hidden"><ReportActions request={request} report={report} canCorrect /></div>
     </article>
   )
 }
