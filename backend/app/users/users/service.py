@@ -12,7 +12,6 @@ from app.meta.repository import MetaRepository
 from app.notifications.service import NotificationService
 from app.users.credentials.service import CredentialsService
 from app.users.two_factor.service import TwoFactorService
-from app.users.user_states.repository import UserStateRepository
 from app.users.users.repository import UserRepository
 from app.users.users.schemas import MemberOut, StaffCreateIn, StaffOut, StaffPasswordOut
 from app.users.users.utils import clean_staff_name
@@ -21,13 +20,12 @@ ASSIGNABLE_ROLES = ("foreman", "engineerS", "engineerO", "pto", "manager", "acco
 
 
 class UserService:
-    def __init__(self, db: Database, repo: UserRepository, state_repo: UserStateRepository,
-                 access_repo: WebAccessRepository, meta_repo: MetaRepository,
+    def __init__(self, db: Database, repo: UserRepository, access_repo: WebAccessRepository,
+                 meta_repo: MetaRepository,
                  notifications: NotificationService, credentials: CredentialsService,
                  two_factor: TwoFactorService) -> None:
         self.db = db
         self.repo = repo
-        self.state_repo = state_repo
         self.access_repo = access_repo
         self.meta_repo = meta_repo
         self.notifications = notifications
@@ -59,6 +57,41 @@ class UserService:
                     login=logins.get(int(uid), ""), two_factor=int(uid) in protected_by_code,
                 ))
         return staff
+
+    # -- Для Telegram-бота --------------------------------------------------
+
+    def is_active_admin(self, uid: int) -> bool:
+        user = self.repo.get(uid)
+        if is_temporary_admin(uid):
+            return bool(user and user["active"] and user["role"] != "blocked")
+        return is_office_admin(uid) and (not user or bool(user["active"] and user["role"] != "blocked"))
+
+    def request_access(self, uid: int, name: str) -> bool:
+        """Запит на доступ від нової людини. False, якщо профіль уже є."""
+        if is_office_admin(uid) or uid in settings.ADMIN_IDS:
+            return False
+        return self.repo.add_pending(uid, clean_staff_name(name))
+
+    def get_active_admin_ids(self) -> list[int]:
+        return sorted({int(uid) for uid, _ in office_admin_ids() if uid.isdigit() and self.is_active_admin(int(uid))})
+
+    def ensure_listed_manager(self, uid: int, username: str, name: str) -> None:
+        """Людина з ADMIN_IDS стає керівником, щойно напише боту."""
+        if uid not in settings.ADMIN_IDS or is_office_admin(uid):
+            return
+        user = self.repo.get(uid)
+        if not user or user["role"] != "manager" or not user["active"]:
+            self.repo.upsert(uid, username, user["full_name"] if user else name, "manager")
+
+    def ensure_protected_admins(self) -> None:
+        """Створює профілі адміністраторів ВТВ, яких ще немає в базі. Наявних не змінює."""
+        protected = {settings.TEST_TG_ID, *settings.PROTECTED_PTO_ADMINS}
+        for uid, name in office_admin_ids():
+            if uid.isdigit() and uid in protected and not self.repo.get(int(uid)):
+                role = "pending" if uid in settings.PROTECTED_PENDING_ADMINS else "pto"
+                self.repo.upsert(int(uid), "", name, role)
+
+    # -- Зміни на сторінці «Працівники» -------------------------------------
 
     def change_staff(self, actor: dict[str, Any], data: dict[str, Any]) -> None:
         """Змінює роль, команду або ПІБ. newRole=keep змінює лише ПІБ."""
@@ -99,7 +132,6 @@ class UserService:
                 self.meta_repo.put(f"admin_home:{uid}", False)
             else:
                 self.access_repo.delete_for_user(uid)
-            self.state_repo.clear(uid)
             self.notifications.enqueue(uid, role, "Ваш доступ оновлено · " + ROLE_LABELS[role])
 
     def create_staff(self, actor: dict[str, Any], data: StaffCreateIn) -> StaffPasswordOut:

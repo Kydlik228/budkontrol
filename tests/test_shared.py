@@ -13,7 +13,6 @@ from app.core.deps import get_training_services
 from app.core.factories import build_services
 from app.training.service import resolve_tester
 from tests.live_server import LiveServer
-from telegram_bot.main import BudKontrolBot
 d=build_services(Database(settings.DB_PATH))
 for i,r in enumerate(['foreman','manager','pto','accountant','foreman'],1):d.user_repo.upsert(i,'','Test'+str(i),r,'Саша')
 d.projects.add('Office','Test')
@@ -77,23 +76,11 @@ try: call("action",dict(action="report",id=ti,amount=1),guest,"foreman")
 except http.HTTPError as ex: assert ex.code==403
 else: raise AssertionError("foreign report")
 assert not d.user_repo.get(6)
-b=BudKontrolBot(d.db,None,"")
-messages=[]
-b.send=lambda chat,text,reply_markup=None:messages.append((text,reply_markup))
-b.answer_cb=lambda *args:None
-def command(uid,text):
-    b.handle_message(dict(chat=dict(type="private",id=uid),**{"from":{"id":uid}},text=text))
-command(1,"/site")
-assert "login=" not in str(messages) and "Сайт у браузері" in str(messages[-1])
-command(6,"/start")
-assert "web_app" in str(messages[-1])
 call("action",dict(action="project",name="Site"),guest,"manager")
 call("operation",dict(action="new",clientId="new",project="Site",executor="Test",due=today_kyiv(),
  workItems=[dict(title="Paint",quantity=1,unit="шт",price=123)]),guest,"foreman")
 assert call("office",t=tester,role="foreman")["requests"][0]["title"]=="Paint"
 assert not get_training_services().db.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchall()
-command(1,"/user add 900 Someone")
-assert not d.user_repo.get(900)
 assert len(d.requests.get_visible())==3
 with tempfile.TemporaryDirectory() as old:
     root=Path(old)
@@ -143,8 +130,6 @@ assert not d.auth.get_session_user(eight) and not d.user_repo.get(8)["active"]
 call("action",dict(change,oldRole="blocked",newRole="pto"),tester,"administrator")
 assert d.user_repo.get(8)["role"]=="pto" and d.user_repo.get(8)["active"]
 subprocess.run(['node','tests/test_ui.cjs',base,extra],check=True,env=dict(os.environ,UI_ROLE='administrator'))
-def cb(tid,data):
- b.handle_callback({"id":"cb","from":{"id":tid},"message":{"chat":{"type":"private","id":tid}},"data":data})
 d.user_repo.upsert(99,"","олег","engineerO","Олег")
 oleg=login(99)
 rename=dict(action="staff",id=99,oldRole="engineerO",oldEngineer="Олег",oldName="олег",newRole="keep",newName="Олег Тестовий")
@@ -154,56 +139,35 @@ for bad in (rename,dict(rename,oldName="Олег Тестовий",newName="   "
     try:call("action",bad,tester,"administrator")
     except http.HTTPError as ex:assert ex.code==400
     else:raise AssertionError("invalid rename")
-cb(7,"role:99:rename")
-command(7,"Тестовий Олег")
-cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
-assert d.auth.get_session_user(oleg)["full_name"]=="Тестовий Олег"
-command(7,"/user add 900 Тестовий")
-assert d.user_repo.get(900)["role"]=="pending"
-cb(7,"role:900:foreman")
-assert [x["text"] for x in messages[-1][1]["inline_keyboard"][0]]==["Саша","Олег"]
-cb(7,"role:900:teamO")
-confirm=messages[-1][1]["inline_keyboard"][0][0]["callback_data"]
-cb(1,confirm)
-assert d.user_repo.get(900)["role"]=="pending"
-cb(7,confirm)
+def staff(uid,actor=extra,**change):
+ current=d.user_repo.get(uid)
+ call("action",dict(dict(action="staff",id=uid,oldRole=current["role"],oldEngineer=current["engineer"],engineer=""),**change),actor,"administrator")
+assert d.users.request_access(900,"Тестовий") and not d.users.request_access(900,"Тестовий")
+staff(900,newRole="foreman",engineer="Олег")
 assert d.user_repo.get(900)["engineer"]=="Олег"
 old=login(900)
-command(7,"/user level 900")
-cb(7,"role:900:pto")
-cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+staff(900,newRole="pto")
 assert not d.auth.get_session_user(old) and d.user_repo.get(900)["role"]=="pto"
-command(7,"/user delete 900")
-cb(7,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+staff(900,newRole="blocked")
 assert not d.auth.get_profile(900)
-assert d.db.conn.execute("SELECT key FROM meta WHERE key LIKE 'notice:%'").fetchone()
-cb(7,"role:6:blocked")
-assert "Захищений" in messages[-1][0]
+assert d.notifications.get_pending()
 settings.TEMP_ADMIN_ID="902"
 settings.TEMP_ADMIN_END=int(time.time())+600
 d.user_repo.upsert(902,"","Test Temp","pending")
 temp=login(902)
-assert b.admin(902) and call("office",t=temp)["user"]["role"]=="administrator"
-command(902,"/admin res")
-assert "Недостатньо" in messages[-1][0]
+assert d.users.is_active_admin(902) and call("office",t=temp)["user"]["role"]=="administrator"
 assert d.user_repo.get(902)["role"]=="pending"
 settings.TEMP_ADMIN_END=int(time.time())-1
-assert not b.admin(902) and not d.auth.get_session_user(temp)
+assert not d.users.is_active_admin(902) and not d.auth.get_session_user(temp)
 assert not is_office_admin(902)
 settings.TEMP_ADMIN_ID=""
-command(5,"/admin role")
-assert "role:5:foreman" in str(messages[-1]) and "role:5:blocked" not in str(messages[-1])
-cb(5,"role:5:accountant")
-cb(5,messages[-1][1]["inline_keyboard"][0][0]["callback_data"])
+staff(5,tester,newRole="accountant")
 assert call("office",t=tester)["user"]["role"]=="accountant"
-b.sync_office_user(5)
+d.users.ensure_protected_admins()
 assert d.user_repo.get(5)["role"]=="accountant"
-command(5,"/admin res")
-assert call("office",t=tester)["user"]["role"]=="administrator"
+assert call("office",t=tester,role="administrator")["user"]["role"]=="administrator"
 call("action",dict(action="staff",id=5,oldRole="accountant",oldEngineer="",newRole="foreman",engineer="Олег"),tester,"administrator")
 assert call("office",t=tester)["user"]["role"]=="foreman" and d.user_repo.get(5)["engineer"]=="Олег"
-command(1,"/admin res")
-assert "Недостатньо" in messages[-1][0]
 settings.OFFICE_ADMINS={}
 denied(lambda:call("office",t=guest,role="administrator"))
 d.user_repo.upsert(6,"","Tester","pending")

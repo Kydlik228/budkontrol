@@ -32,7 +32,6 @@ from app.users.credentials.repository import CredentialsRepository
 from app.users.credentials.service import CredentialsService
 from app.users.two_factor.repository import TwoFactorRepository
 from app.users.two_factor.service import TwoFactorService
-from app.users.user_states.repository import UserStateRepository
 from app.users.users.repository import UserRepository
 from app.users.users.service import UserService
 
@@ -43,7 +42,6 @@ class Services:
     db: Database
     meta: MetaRepository
     user_repo: UserRepository
-    user_states: UserStateRepository
     auth: AuthService
     login: LoginService
     credentials: CredentialsService
@@ -59,13 +57,13 @@ class Services:
     editors: EditorService
     backups: BackupService
     training: TrainingService
+    notifications: NotificationService
 
 
 def build_services(db: Database) -> Services:
     # repositories
     meta_repo = MetaRepository(db)
     user_repo = UserRepository(db)
-    state_repo = UserStateRepository(db)
     access_repo = WebAccessRepository(db)
     project_repo = ProjectRepository(db)
     work_item_repo = WorkItemRepository(db)
@@ -84,7 +82,7 @@ def build_services(db: Database) -> Services:
     auth = AuthService(db, access_repo, user_repo, meta_repo, two_factor)
     login = LoginService(auth, credentials, two_factor, AttemptLimiter(LoginAttemptRepository(db)))
     users = UserService(
-        db, user_repo, state_repo, access_repo, meta_repo, notifications, credentials, two_factor
+        db, user_repo, access_repo, meta_repo, notifications, credentials, two_factor
     )
     projects = ProjectService(db, project_repo, meta_repo)
     requests = RequestService(db, request_repo, work_item_repo, history_repo, projects)
@@ -95,7 +93,6 @@ def build_services(db: Database) -> Services:
         db=db,
         meta=meta_repo,
         user_repo=user_repo,
-        user_states=state_repo,
         auth=auth,
         login=login,
         credentials=credentials,
@@ -113,4 +110,5 @@ def build_services(db: Database) -> Services:
         editors=EditorService(request_repo, project_repo),
         backups=BackupService(db, snapshots),
         training=TrainingService(db, request_repo),
+        notifications=notifications,
     )
