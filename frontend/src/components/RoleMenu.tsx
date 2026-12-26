@@ -1,16 +1,23 @@
+import { useDialog } from '../dialog/DialogContext'
 import { useOffice } from '../office/OfficeContext'
 import { ROLE_LABELS } from '../roles'
+import AccessForm from '../staff/AccessForm'
 import type { Role } from '../types'
 
 const selectClass = 'min-w-0 rounded-lg border-[1.5px] px-2.5 py-2 text-sm font-semibold max-md:flex-1'
 
+const OWN_ROLE = 'own'
+
 // Лише адміністратор відкриває інші кабінети: ВТВ з робочими даними та тестові ролі.
 function RoleMenu() {
-  const { user, role, switchRole } = useOffice()
+  const { user, role, staff, switchRole } = useOffice()
+  const dialog = useDialog()
+  const me = staff?.find(person => person.id === user.tg_id && !person.locked)
 
   if (!user.office_admin) return null
 
   const open = (next: string) => {
+    if (next === OWN_ROLE && me) return dialog.open(<AccessForm person={me} />)
     if (user.tester) sessionStorage.setItem('bkPreviousTest', role)
     switchRole(next)
   }
@@ -27,6 +34,7 @@ function RoleMenu() {
         {!user.tester && role !== 'administrator' && role !== 'pto' && <option value={role} disabled>{ROLE_LABELS[role]}</option>}
         <option value={user.tester ? 'officePto' : role === 'pto' ? 'pto' : 'officePto'}>ВТВ</option>
         <option value="administrator">Адміністратор</option>
+        {me && <option value={OWN_ROLE}>Змінити мою роль…</option>}
       </select>
       {role === 'administrator' && !user.tester && (
         <select

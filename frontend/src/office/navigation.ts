@@ -1,5 +1,5 @@
 import { due, pendingReports, postingEntries, statusOf } from '../lib/finance'
-import { canManageProjects, canReport, canRestore, isAccountant, isForeman, isPto } from '../lib/permissions'
+import { canManageProjects, canReport, canRestore, isAccountant, isAdmin, isForeman, isPto } from '../lib/permissions'
 import type { Office, Request, Role } from '../types'
 
 export interface NavItem {
@@ -49,6 +49,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/reported', title: 'Відзвітовано', icon: REPORT_ICON, allowed: isOffice },
   { path: '/history', title: 'Історія операцій', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', allowed: isOffice },
   { path: '/projects', title: 'Об’єкти', icon: 'M3 21V7l9-4v18M12 9h9v12M6 10h3m-3 4h3m-3 4h3m6-5h3m-3 4h3', allowed: canManageProjects },
+  { path: '/staff', title: 'Працівники та доступ', icon: 'M3 21v-4a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v4M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8', allowed: isAdmin },
   { path: '/help', title: 'Довідка', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 9a3 3 0 1 1 3 3v2m0 3h.01', allowed: everyone },
 ]
 
